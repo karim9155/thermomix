@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, FileText, Phone } from 'lucide-react'
+import { ArrowLeft, Download, FileText, Phone, UserRound } from 'lucide-react'
 import { getOrderDetail } from '@/lib/admin/orders'
+import { clientIdForOrder } from '@/lib/admin/clients'
 import { PaymentStatusBadge, paymentMethodLabel } from '@/components/admin/badges'
 import { DeliveryStatusControl } from '@/components/admin/delivery-status-control'
 import { PaymentStatusControl } from '@/components/admin/payment-status-control'
@@ -279,6 +280,19 @@ export default async function LivraisonDetailPage({
               />
             </>
           ) : null}
+          <Link
+            href={`/admin-r/clientele/${clientIdForOrder(order)}`}
+            className="outline-button full center client-link-button"
+          >
+            <UserRound size={16} /> Client
+          </Link>
+          <a
+            href={`/admin-r/livraisons/${order.reference}/recu`}
+            className="outline-button full center client-receipt-button"
+            download
+          >
+            <Download size={16} /> Télécharger le reçu
+          </a>
           <a href={`tel:${order.telephone}`} className="outline-button full center">
             <Phone size={16} /> Appeler le client
           </a>

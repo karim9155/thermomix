@@ -44,7 +44,8 @@ export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   livraison: 'À la livraison',
   en_ligne: 'En ligne',
-  comptant: 'Comptant (conseiller)',
+  // Also used by sales the admin enters at the shop, not only advisors'.
+  comptant: 'Comptant',
   echelonne: 'Échelonné (conseiller)',
 }
 

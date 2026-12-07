@@ -7,6 +7,7 @@ import {
   Presentation,
   Trophy,
   Truck,
+  UserRound,
   Users,
 } from 'lucide-react'
 import { logout } from '@/app/admin-r/(dashboard)/actions'
@@ -31,6 +32,7 @@ const SECTIONS: ConsoleNavSection[] = [
         exact: true,
         alsoMatches: ['/admin-r/livraisons'],
       },
+      { href: '/admin-r/clientele', label: 'Clients', icon: <UserRound {...ICON} /> },
       { href: '/admin-r/produits', label: 'Produits', icon: <Package {...ICON} /> },
     ],
   },

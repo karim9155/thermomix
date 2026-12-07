@@ -1,0 +1,242 @@
+import { notFound, redirect } from 'next/navigation'
+import Link from 'next/link'
+import { ArrowLeft, CheckCircle2, Download, Mail, Phone, ShoppingBag } from 'lucide-react'
+import { getShopClient } from '@/lib/admin/clients'
+import { DeliveryStatusBadge, PaymentStatusBadge } from '@/components/admin/badges'
+import { formatPrice } from '@/lib/product-format'
+
+export const metadata = { title: 'Client' }
+
+const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+export default async function ClientDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ vente?: string }>
+}) {
+  const [{ id }, { vente }] = await Promise.all([params, searchParams])
+  const client = await getShopClient(decodeURIComponent(id))
+
+  if (!client) notFound()
+  if ('redirectTo' in client) {
+    redirect(`/admin-r/clientele/${client.redirectTo}${vente ? `?vente=${encodeURIComponent(vente)}` : ''}`)
+  }
+
+  const { stats } = client
+  // Only announce a sale that really is this client's.
+  const newSale = vente ? client.orders.find((order) => order.reference === vente) : undefined
+
+  return (
+    <div className="admin-page">
+      <Link href="/admin-r/clientele" className="back-link">
+        <ArrowLeft size={16} /> Retour aux clients
+      </Link>
+
+      {newSale ? (
+        <div className="client-sale-banner" role="status">
+          <span>
+            <CheckCircle2 size={16} aria-hidden /> Vente <strong>{newSale.reference}</strong> enregistrée
+            ({formatPrice(newSale.amount)}).
+          </span>
+          <a href={`/admin-r/livraisons/${newSale.reference}/recu`} className="primary-button" download>
+            <Download size={16} /> Télécharger le reçu
+          </a>
+        </div>
+      ) : null}
+
+      <div className="admin-detail-heading">
+        <h1>
+          {client.name}
+          {client.hasAccount ? (
+            <span className="admin-badge badge-green order-source-tag">Compte client</span>
+          ) : null}
+        </h1>
+        <div className="client-heading-actions">
+          <Link
+            href={`/admin-r/clientele/nouvelle-vente?client=${client.id}`}
+            className="primary-button"
+          >
+            <ShoppingBag size={16} /> Nouvelle vente
+          </Link>
+        </div>
+      </div>
+
+      <div className="admin-stat-grid client-stat-grid">
+        <div className="admin-stat-card">
+          <span>Commandes</span>
+          <strong>{stats.orderCount}</strong>
+        </div>
+        <div className="admin-stat-card">
+          <span>Total dépensé</span>
+          <strong>{formatPrice(stats.totalSpent)}</strong>
+        </div>
+        <div className="admin-stat-card">
+          <span>Montant payé</span>
+          <strong>{formatPrice(stats.amountPaid)}</strong>
+        </div>
+        <div className="admin-stat-card">
+          <span>Panier moyen</span>
+          <strong>{formatPrice(stats.averageOrder)}</strong>
+        </div>
+      </div>
+
+      <div className="admin-detail-grid">
+        <div className="admin-detail-main">
+          <section className="admin-card">
+            <h2>Historique d&apos;achats</h2>
+            {client.orders.length === 0 ? (
+              <p className="admin-empty">Aucune commande pour ce client.</p>
+            ) : (
+              <div className="admin-table-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Référence</th>
+                      <th>Date</th>
+                      <th>Articles</th>
+                      <th>Montant</th>
+                      <th>Paiement</th>
+                      <th>Livraison</th>
+                      <th>Reçu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {client.orders.map((order) => (
+                      <tr key={order.id} className={order.cancelled ? 'admin-row-muted' : undefined}>
+                        <td>
+                          <Link
+                            href={`/admin-r/livraisons/${order.reference}`}
+                            className="admin-table-link"
+                          >
+                            {order.reference}
+                          </Link>
+                        </td>
+                        <td>{dateFormatter.format(new Date(order.createdAt))}</td>
+                        <td>
+                          <ul className="client-order-items">
+                            {order.items.map((item) => (
+                              <li key={item.sku}>
+                                {item.quantity} × {item.name}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td>{formatPrice(order.amount)}</td>
+                        <td>
+                          <PaymentStatusBadge status={order.status} />
+                        </td>
+                        <td>
+                          <DeliveryStatusBadge status={order.deliveryStatus} />
+                        </td>
+                        <td>
+                          <a
+                            href={`/admin-r/livraisons/${order.reference}/recu`}
+                            className="admin-table-link"
+                            download
+                            aria-label={`Télécharger le reçu ${order.reference}`}
+                          >
+                            <Download size={15} /> PDF
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="admin-card">
+            <h2>Produits achetés</h2>
+            {client.products.length === 0 ? (
+              <p className="admin-empty">Aucun produit acheté.</p>
+            ) : (
+              <div className="admin-table-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Produit</th>
+                      <th>Réf.</th>
+                      <th>Quantité</th>
+                      <th>Montant</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {client.products.map((product) => (
+                      <tr key={product.sku}>
+                        <td>{product.name}</td>
+                        <td>{product.sku}</td>
+                        <td>{product.quantity}</td>
+                        <td>{formatPrice(product.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="admin-card admin-detail-side">
+          <h2>Coordonnées</h2>
+          <dl className="admin-def-list">
+            <div>
+              <dt>Téléphone{client.telephones.length > 1 ? 's' : ''}</dt>
+              <dd>
+                {client.telephones.length === 0
+                  ? '—'
+                  : client.telephones.map((phone) => (
+                      <div key={phone}>
+                        <a href={`tel:${phone}`}>{phone}</a>
+                      </div>
+                    ))}
+              </dd>
+            </div>
+            <div>
+              <dt>Email{client.emails.length > 1 ? 's' : ''}</dt>
+              <dd>
+                {client.emails.length === 0
+                  ? '—'
+                  : client.emails.map((email) => (
+                      <div key={email}>
+                        <a href={`mailto:${email}`}>{email}</a>
+                      </div>
+                    ))}
+              </dd>
+            </div>
+            <div>
+              <dt>Adresse</dt>
+              <dd>{client.adresse || '—'}</dd>
+            </div>
+            <div>
+              <dt>Première commande</dt>
+              <dd>{client.firstOrderAt ? dateFormatter.format(new Date(client.firstOrderAt)) : '—'}</dd>
+            </div>
+            <div>
+              <dt>Dernière commande</dt>
+              <dd>{client.lastOrderAt ? dateFormatter.format(new Date(client.lastOrderAt)) : '—'}</dd>
+            </div>
+          </dl>
+          <div className="client-contact-actions">
+            {client.telephone ? (
+              <a href={`tel:${client.telephone}`} className="outline-button full center">
+                <Phone size={16} /> Appeler
+              </a>
+            ) : null}
+            {client.email ? (
+              <a href={`mailto:${client.email}`} className="outline-button full center">
+                <Mail size={16} /> Envoyer un email
+              </a>
+            ) : null}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

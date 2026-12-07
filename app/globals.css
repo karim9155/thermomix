@@ -2211,6 +2211,63 @@ footer {
   font-size: 12px;
 }
 
+/* Client page (/admin-r/clientele/[id]): four stat cards, not six. */
+.client-stat-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.client-order-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.client-contact-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+/* Admin sale form (/admin-r/clientele/nouvelle-vente): a checkbox and its
+   text on one line, inside a .form-grid cell. */
+.form-grid .shop-sale-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: end;
+  padding-bottom: 12px;
+}
+.form-grid .shop-sale-check input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--brand-green);
+}
+.client-sale-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #e1f6ea;
+  color: var(--brand-green-dark);
+  font-size: 13px;
+}
+.client-heading-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* Sits above "Appeler le client" in the order page's side card. */
+.client-link-button {
+  margin: 20px 0 10px;
+}
+.client-receipt-button {
+  margin-bottom: 10px;
+}
+
 /* Admin tables carry up to nine columns and cannot be usefully stacked,
    so below the desktop layout they scroll inside this wrapper instead of
    pushing the page sideways. The rounded border lives here rather than on
@@ -4515,6 +4572,9 @@ li.ranking-me {
   }
   .admin-stat-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .client-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .admin-detail-grid {
     grid-template-columns: 1fr;

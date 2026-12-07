@@ -44,7 +44,9 @@ const PAYMENT_METHOD_FROM_DB: Record<string, OrderPaymentMethod> = {
   en_ligne: 'online',
 }
 
-function generateReference(): string {
+// Exported for admin-entered sales (lib/admin/shop-sales.ts), which share
+// the INO- numbering with web orders.
+export function generateReference(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   let suffix = ''
   for (let i = 0; i < 6; i++) {

@@ -56,6 +56,8 @@ export type AdminOrderHistoryEntry = {
 }
 
 export type AdminOrderDetail = AdminOrderListItem & {
+  /** The customer account that placed it; null for guest and advisor orders. */
+  userId: string | null
   email: string | null
   adresse: string
   gouvernorat: string
@@ -137,7 +139,7 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      `${LIST_SELECT}, id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, invoice_path,
+      `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, invoice_path,
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )
     .eq('reference', reference)
@@ -171,6 +173,7 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
 
   return {
     ...mapListRow(order),
+    userId: order.user_id ?? null,
     email: order.email,
     adresse: order.adresse,
     gouvernorat: order.gouvernorat,
