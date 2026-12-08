@@ -22,6 +22,10 @@ export default async function ProfilPage() {
             <dd>{advisor.email}</dd>
           </div>
           <div>
+            <dt>CIN</dt>
+            <dd>{advisor.cin ?? 'Non renseigné'}</dd>
+          </div>
+          <div>
             <dt>Région</dt>
             <dd>{advisor.region}</dd>
           </div>
@@ -31,7 +35,7 @@ export default async function ProfilPage() {
           </div>
         </dl>
         <p className="admin-muted advisor-help">
-          Pour changer d&apos;email ou de région, contactez l&apos;administration.
+          Pour changer d&apos;email, de CIN ou de région, contactez l&apos;administration.
         </p>
       </section>
 

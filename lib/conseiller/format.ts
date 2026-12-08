@@ -145,6 +145,15 @@ export const matriculeField = z
   .trim()
   .regex(/^[0-9]{8}$/, 'Le matricule doit comporter exactement 8 chiffres.')
 
+/**
+ * National identity card number (CIN): exactly 8 digits (migration
+ * 0021). A string, for the same leading-zero reason as the matricule.
+ */
+export const cinField = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{8}$/, 'Le numéro de CIN doit comporter exactement 8 chiffres.')
+
 /** Admin: create an advisor directly (A1). No sponsor = founding advisor. */
 export const createAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
@@ -152,16 +161,22 @@ export const createAdvisorSchema = z.object({
   email: z.email("L'adresse email n'est pas valide."),
   telephone: phoneField,
   matricule: matriculeField,
+  cin: cinField,
   region: regionField,
   gradeId: z.uuid('Veuillez choisir un grade.'),
   sponsorId: z.uuid().optional().or(z.literal('')),
 })
 
-/** Admin: edit identity and region (A5 from the admin side, B9). */
+/**
+ * Admin: edit identity and region (A5 from the admin side, B9). The CIN
+ * may be left empty here only because advisors created before migration
+ * 0021 have none yet; '' leaves it unset.
+ */
 export const updateAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
   nom: nameField('Nom'),
   telephone: phoneField,
+  cin: cinField.or(z.literal('')),
   region: regionField,
 })
 
@@ -178,6 +193,7 @@ export const applicationSchema = z.object({
   nom: nameField('Nom'),
   email: z.email("L'adresse email n'est pas valide."),
   telephone: phoneField,
+  cin: cinField,
   region: regionField,
   notes: z.string().trim().max(1000, 'Note trop longue.').optional().or(z.literal('')),
 })

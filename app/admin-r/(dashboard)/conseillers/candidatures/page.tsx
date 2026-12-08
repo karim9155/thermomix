@@ -56,6 +56,10 @@ export default async function CandidaturesPage() {
                     <dd>{application.telephone}</dd>
                   </div>
                   <div>
+                    <dt>CIN</dt>
+                    <dd>{application.cin ?? <span className="admin-muted">Non renseigné</span>}</dd>
+                  </div>
+                  <div>
                     <dt>Région</dt>
                     <dd>{application.region}</dd>
                   </div>
@@ -66,7 +70,11 @@ export default async function CandidaturesPage() {
                     </div>
                   ) : null}
                 </dl>
-                <ApplicationDecision applicationId={application.id} grades={grades} />
+                <ApplicationDecision
+                  applicationId={application.id}
+                  grades={grades}
+                  cin={application.cin}
+                />
               </article>
             ))}
           </div>

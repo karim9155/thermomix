@@ -227,6 +227,7 @@ export async function submitRecruitApplication(
     nom: formData.get('nom'),
     email: formData.get('email'),
     telephone: formData.get('telephone'),
+    cin: formData.get('cin'),
     region: formData.get('region'),
     notes: formData.get('notes') ?? '',
   })

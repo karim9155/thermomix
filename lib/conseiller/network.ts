@@ -16,6 +16,8 @@ export type AdvisorListItem = {
   id: string
   /** 8 digits, admin-chosen at creation and never changed (migration 0020). */
   matricule: string
+  /** National ID card number; null for advisors created before migration 0021. */
+  cin: string | null
   prenom: string
   nom: string
   email: string
@@ -34,6 +36,7 @@ export type AdvisorListItem = {
 type AdvisorRow = {
   user_id: string
   matricule: string
+  cin: string | null
   prenom: string
   nom: string
   email: string
@@ -48,7 +51,7 @@ type AdvisorRow = {
 }
 
 const ADVISOR_SELECT = `
-  user_id, matricule, prenom, nom, email, telephone, region, status, grade_id, sponsor_id,
+  user_id, matricule, cin, prenom, nom, email, telephone, region, status, grade_id, sponsor_id,
   affiliate_code, created_at,
   grades ( name )
 `
@@ -93,6 +96,7 @@ export const listAdvisors = cache(async (): Promise<AdvisorListItem[]> => {
     return {
       id: row.user_id,
       matricule: row.matricule,
+      cin: row.cin ?? null,
       prenom: row.prenom,
       nom: row.nom,
       email: row.email,
@@ -242,6 +246,8 @@ export type ApplicationItem = {
   nom: string
   email: string
   telephone: string
+  /** Null for applications submitted before migration 0021. */
+  cin: string | null
   region: string
   notes: string | null
   status: ApplicationStatus
@@ -258,6 +264,7 @@ type ApplicationRow = {
   nom: string
   email: string
   telephone: string
+  cin: string | null
   region: string
   notes: string | null
   status: ApplicationStatus
@@ -277,7 +284,7 @@ export async function listApplications(
   let query = supabase
     .from('advisor_applications')
     .select(
-      `id, sponsor_id, prenom, nom, email, telephone, region, notes, status,
+      `id, sponsor_id, prenom, nom, email, telephone, cin, region, notes, status,
        decision_reason, decided_at, advisor_id, created_at,
        sponsor:advisors!advisor_applications_sponsor_id_fkey ( prenom, nom )`,
     )
@@ -298,6 +305,7 @@ export async function listApplications(
     nom: row.nom,
     email: row.email,
     telephone: row.telephone,
+    cin: row.cin ?? null,
     region: row.region,
     notes: row.notes,
     status: row.status,

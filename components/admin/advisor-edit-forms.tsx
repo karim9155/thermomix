@@ -23,7 +23,7 @@ export function AdvisorIdentityForm({
   values,
 }: {
   advisorId: string
-  values: { prenom: string; nom: string; telephone: string; region: string }
+  values: { prenom: string; nom: string; telephone: string; cin: string | null; region: string }
 }) {
   const [state, formAction, pending] = useActionState(
     updateAdvisorAction.bind(null, advisorId),
@@ -44,6 +44,22 @@ export function AdvisorIdentityForm({
         <label>
           Téléphone
           <input type="tel" name="telephone" defaultValue={values.telephone} required />
+        </label>
+        <label>
+          Numéro de CIN
+          {/* Required once set: emptying it is refused rather than erasing
+              the number. Advisors created before the CIN existed can be
+              saved without one until it is known. */}
+          <input
+            name="cin"
+            defaultValue={values.cin ?? ''}
+            required={values.cin !== null}
+            inputMode="numeric"
+            pattern="[0-9]{8}"
+            maxLength={8}
+            placeholder={values.cin === null ? 'À compléter (8 chiffres)' : '8 chiffres'}
+            title="8 chiffres"
+          />
         </label>
         <label>
           Région

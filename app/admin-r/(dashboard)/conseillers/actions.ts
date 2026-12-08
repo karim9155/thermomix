@@ -15,7 +15,12 @@ import {
   updateAdvisorIdentity,
   type AccessLinkResult,
 } from '@/lib/conseiller/accounts'
-import { createAdvisorSchema, matriculeField, updateAdvisorSchema } from '@/lib/conseiller/format'
+import {
+  cinField,
+  createAdvisorSchema,
+  matriculeField,
+  updateAdvisorSchema,
+} from '@/lib/conseiller/format'
 import { regenerateAffiliateCode, setAffiliateCodeActive } from '@/lib/conseiller/affiliation'
 
 export type ActionState = { error?: string; success?: boolean }
@@ -55,6 +60,7 @@ export async function createAdvisorAction(
     email: formData.get('email'),
     telephone: formData.get('telephone'),
     matricule: formData.get('matricule'),
+    cin: formData.get('cin'),
     region: formData.get('region'),
     gradeId: formData.get('gradeId'),
     sponsorId: formData.get('sponsorId') ?? '',
@@ -121,6 +127,7 @@ export async function updateAdvisorAction(
     prenom: formData.get('prenom'),
     nom: formData.get('nom'),
     telephone: formData.get('telephone'),
+    cin: formData.get('cin') ?? '',
     region: formData.get('region'),
   })
 
@@ -203,11 +210,17 @@ export async function acceptApplicationAction(
     return { error: matricule.error.issues[0]?.message ?? 'Matricule invalide.' }
   }
 
+  const cin = cinField.safeParse(formData.get('cin'))
+  if (!cin.success) {
+    return { error: cin.error.issues[0]?.message ?? 'Numéro de CIN invalide.' }
+  }
+
   try {
     const { advisorId, ...access } = await acceptApplication(
       applicationId,
       gradeId.data,
       matricule.data,
+      cin.data,
       await adminActor(),
     )
     revalidatePath('/admin-r/conseillers/candidatures')

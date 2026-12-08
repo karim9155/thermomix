@@ -75,6 +75,18 @@ export function AdvisorCreateForm({
           />
         </label>
         <label>
+          Numéro de CIN
+          <input
+            name="cin"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{8}"
+            maxLength={8}
+            placeholder="8 chiffres"
+            title="8 chiffres"
+          />
+        </label>
+        <label>
           Région
           <select name="region" required defaultValue="">
             <option value="" disabled>

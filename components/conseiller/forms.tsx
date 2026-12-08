@@ -158,7 +158,19 @@ export function ApplicationForm({ defaultRegion }: { defaultRegion: string }) {
           Téléphone
           <input type="tel" name="telephone" required placeholder="+216 XX XXX XXX" />
         </label>
-        <label className="wide">
+        <label>
+          Numéro de CIN
+          <input
+            name="cin"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{8}"
+            maxLength={8}
+            placeholder="8 chiffres"
+            title="8 chiffres"
+          />
+        </label>
+        <label>
           Région
           <select name="region" defaultValue={defaultRegion} required>
             {REGIONS.map((region) => (

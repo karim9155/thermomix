@@ -17,9 +17,12 @@ import type { Grade } from '@/lib/conseiller/format'
 export function ApplicationDecision({
   applicationId,
   grades,
+  cin,
 }: {
   applicationId: string
   grades: Grade[]
+  /** From the application; null when it predates the CIN field. */
+  cin: string | null
 }) {
   const [mode, setMode] = useState<'idle' | 'accept' | 'refuse'>('idle')
   const [acceptState, acceptAction, accepting] = useActionState(
@@ -53,6 +56,17 @@ export function ApplicationDecision({
           maxLength={8}
           placeholder="Matricule (8 chiffres)"
           title="8 chiffres"
+        />
+        <input
+          name="cin"
+          required
+          defaultValue={cin ?? ''}
+          inputMode="numeric"
+          pattern="[0-9]{8}"
+          maxLength={8}
+          placeholder="CIN (8 chiffres)"
+          title="Numéro de CIN, 8 chiffres"
+          aria-label="Numéro de CIN"
         />
         <button type="submit" className="primary-button" disabled={accepting}>
           {accepting ? 'Création…' : 'Créer le compte'}

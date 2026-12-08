@@ -111,6 +111,22 @@ async function issueAccessLink(input: {
   return { link, emailSent }
 }
 
+// ---------- CIN ----------
+
+const CIN_TAKEN = 'Ce numéro de CIN est déjà enregistré pour un autre conseiller.'
+
+/**
+ * Refuses a CIN another advisor already has. Checked up front for a
+ * readable message; the unique index (migration 0021) still backs it.
+ */
+async function assertCinFree(cin: string, exceptAdvisorId?: string): Promise<void> {
+  const supabase = createAdminClient()
+  let query = supabase.from('advisors').select('user_id').eq('cin', cin)
+  if (exceptAdvisorId) query = query.neq('user_id', exceptAdvisorId)
+  const { data } = await query.maybeSingle()
+  if (data) throw new Error(CIN_TAKEN)
+}
+
 // ---------- CREATE ----------
 
 export type CreateAdvisorInput = {
@@ -120,6 +136,8 @@ export type CreateAdvisorInput = {
   telephone: string
   /** 8 digits, chosen by the admin; unique and never changed afterwards. */
   matricule: string
+  /** National ID card number, 8 digits; unique across advisors. */
+  cin: string
   region: string
   gradeId: string
   sponsorId: string | null
@@ -163,6 +181,8 @@ export async function createAdvisorAccount(
     throw new Error('Ce matricule est déjà attribué à un autre conseiller.')
   }
 
+  await assertCinFree(input.cin)
+
   const { data: existingUserId, error: lookupError } = await supabase.rpc(
     'auth_user_id_by_email',
     { p_email: email },
@@ -198,6 +218,7 @@ export async function createAdvisorAccount(
       nom: input.nom,
       telephone: input.telephone,
       matricule: input.matricule,
+      cin: input.cin,
       region: input.region,
       grade_id: input.gradeId,
       sponsor_id: input.sponsorId,
@@ -213,6 +234,9 @@ export async function createAdvisorAccount(
       // Taken between the check above and here. Retrying can't help —
       // the admin has to pick another number.
       lastError = 'Ce matricule est déjà attribué à un autre conseiller.'
+      break
+    } else if (error.code === '23505' && error.message.includes('cin')) {
+      lastError = CIN_TAKEN
       break
     } else {
       lastError = error.message
@@ -369,16 +393,28 @@ export async function setAdvisorSuspended(
 /** Identity and region (A5 from the admin side, B9). */
 export async function updateAdvisorIdentity(
   advisorId: string,
-  values: { prenom: string; nom: string; telephone: string; region?: string },
+  values: { prenom: string; nom: string; telephone: string; region?: string; cin?: string },
   actor: Actor,
 ): Promise<void> {
   const row = await getAccountRow(advisorId)
   const supabase = createAdminClient()
 
-  const { error } = await supabase.from('advisors').update(values).eq('user_id', advisorId)
-  if (error) throw new Error(error.message)
+  // An empty CIN leaves the stored one alone: the field is optional only
+  // for advisors who predate it, never a way to erase one.
+  const { cin, ...rest } = values
+  const update: Record<string, string> = { ...rest }
+  if (cin) {
+    await assertCinFree(cin, advisorId)
+    update.cin = cin
+  }
 
-  const details: Record<string, unknown> = { ...values }
+  const { error } = await supabase.from('advisors').update(update).eq('user_id', advisorId)
+  if (error) {
+    if (error.code === '23505' && error.message.includes('cin')) throw new Error(CIN_TAKEN)
+    throw new Error(error.message)
+  }
+
+  const details: Record<string, unknown> = { ...update }
   if (values.region !== undefined && values.region !== row.region) {
     details.ancienneRegion = row.region
   }
@@ -489,6 +525,7 @@ export async function submitApplication(
     nom: string
     email: string
     telephone: string
+    cin: string
     region: string
     notes?: string
   },
@@ -515,6 +552,25 @@ export async function submitApplication(
     throw new Error('Une candidature est déjà en attente pour cet email.')
   }
 
+  const { data: advisorWithCin } = await supabase
+    .from('advisors')
+    .select('user_id')
+    .eq('cin', values.cin)
+    .maybeSingle()
+  if (advisorWithCin) {
+    throw new Error('Cette personne est déjà conseillère INOCASA (même numéro de CIN).')
+  }
+
+  const { data: pendingWithCin } = await supabase
+    .from('advisor_applications')
+    .select('id')
+    .eq('cin', values.cin)
+    .eq('status', 'en_attente')
+    .maybeSingle()
+  if (pendingWithCin) {
+    throw new Error('Une candidature est déjà en attente pour ce numéro de CIN.')
+  }
+
   const { data, error } = await supabase
     .from('advisor_applications')
     .insert({
@@ -523,6 +579,7 @@ export async function submitApplication(
       nom: values.nom,
       email,
       telephone: values.telephone,
+      cin: values.cin,
       region: values.region,
       notes: values.notes || null,
     })
@@ -561,6 +618,8 @@ export async function acceptApplication(
   applicationId: string,
   gradeId: string,
   matricule: string,
+  /** Confirmed by the admin; the form prefills it from the application. */
+  cin: string,
   actor: Actor,
 ): Promise<{ advisorId: string } & AccessLinkResult> {
   const application = await getPendingApplication(applicationId)
@@ -572,6 +631,7 @@ export async function acceptApplication(
       email: application.email,
       telephone: application.telephone,
       matricule,
+      cin,
       region: application.region,
       gradeId,
       sponsorId: application.sponsor_id,

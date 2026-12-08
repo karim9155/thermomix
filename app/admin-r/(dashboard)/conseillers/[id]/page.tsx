@@ -155,6 +155,16 @@ export default async function ConseillerDetailPage({
                 </dd>
               </div>
               <div>
+                <dt>CIN</dt>
+                <dd>
+                  {advisor.cin ? (
+                    <code className="advisor-code">{advisor.cin}</code>
+                  ) : (
+                    <span className="admin-badge badge-amber">À compléter</span>
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt>Email</dt>
                 <dd>
                   <a href={`mailto:${advisor.email}`}>{advisor.email}</a>
@@ -202,6 +212,7 @@ export default async function ConseillerDetailPage({
                 prenom: advisor.prenom,
                 nom: advisor.nom,
                 telephone: advisor.telephone,
+                cin: advisor.cin,
                 region: advisor.region,
               }}
             />

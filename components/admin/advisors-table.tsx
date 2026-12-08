@@ -35,6 +35,7 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
       if (!term) return true
       return [
         advisor.matricule,
+        advisor.cin ?? '',
         advisor.prenom,
         advisor.nom,
         advisor.email,
@@ -65,7 +66,7 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
         <div className="admin-search">
           <Search size={16} />
           <input
-            placeholder="Nom, email, téléphone ou région"
+            placeholder="Nom, matricule, CIN, email, téléphone ou région"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
