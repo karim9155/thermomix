@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, MapPin } from 'lucide-react'
 import { BoutiqueShell } from '@/components/boutique-shell'
 import { ClearCartOnMount } from '@/components/clear-cart-on-mount'
 import { getOrder } from '@/lib/orders'
+import { requireCustomer } from '@/lib/compte/guard'
 import { formatPrice, formatPriceHT, BOUTIQUE_ADDRESS_LABEL } from '@/lib/product-format'
 
 export default async function ConfirmationPage({
@@ -11,7 +12,10 @@ export default async function ConfirmationPage({
   searchParams: Promise<{ ref?: string }>
 }) {
   const { ref } = await searchParams
-  const order = ref ? await getOrder(ref) : undefined
+  // Checkout requires an account, so the person landing here is the one
+  // who just ordered. Only their own order is shown.
+  const customer = await requireCustomer(ref ? `/commande/confirmation?ref=${ref}` : '/compte')
+  const order = ref ? await getOrder(ref, customer.id) : undefined
 
   if (!order) {
     return (

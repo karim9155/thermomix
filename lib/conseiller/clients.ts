@@ -166,27 +166,54 @@ function toColumns(values: ClientFormValues) {
 }
 
 /**
- * Links a shop account with the same email (C4), so the client's sales
- * appear in their /compte once invoiced. Never unlinks: an email being
- * cleared later doesn't mean the account stopped being theirs.
+ * Links a shop account to the client (C4), so the client's sales appear in
+ * their /compte once invoiced. Never unlinks: an email being cleared later
+ * doesn't mean the account stopped being theirs.
+ *
+ * The email alone is NOT proof: it is typed by the advisor, and linking on
+ * it let any advisor push sales into any customer's order history just by
+ * knowing their address. So an account is linked only when, besides the
+ * email, it is confirmed AND the phone on the customer's own profile
+ * matches the client's — two facts the customer entered themselves.
  */
-async function matchingAccountId(email: string | null): Promise<string | null> {
+async function matchingAccountId(email: string | null, telephone: string): Promise<string | null> {
   if (!email) return null
   const supabase = createAdminClient()
-  const { data } = await supabase.rpc('auth_user_id_by_email', { p_email: email })
-  return (data as string | null) ?? null
+
+  const { data: userId } = await supabase.rpc('auth_user_id_by_email', { p_email: email })
+  if (typeof userId !== 'string') return null
+
+  const [{ data: authData }, { data: profile }] = await Promise.all([
+    supabase.auth.admin.getUserById(userId),
+    supabase.from('profiles').select('telephone').eq('user_id', userId).maybeSingle(),
+  ])
+
+  if (!authData?.user?.email_confirmed_at) return null
+  if (!profile?.telephone) return null
+  if (telephoneKey(profile.telephone) !== telephoneKey(telephone)) return null
+
+  return userId
 }
 
 /**
  * Explains a phone-number collision (C5). The number is unique across the
- * network, so the message says whose client it already is: the advisor
- * needs to know it's taken, and by whom, to sort it out with the admin.
+ * network, so the advisor needs to know it's taken.
+ *
+ * How much the message says depends on who is asking. The admin sees whose
+ * client it is. An advisor sees the name only when the client is already
+ * one of their own; for another advisor's client they are told to contact
+ * the administration, and nothing more — naming the client and the advisor
+ * let anyone try phone numbers to map out other advisors' clients.
  */
-async function duplicatePhoneError(telephone: string, exceptId?: string): Promise<string | null> {
+async function duplicatePhoneError(
+  telephone: string,
+  actor: Actor,
+  exceptId?: string,
+): Promise<string | null> {
   const supabase = createAdminClient()
   let query = supabase
     .from('clients')
-    .select('id, prenom, nom, advisor:advisors!clients_advisor_id_fkey ( prenom, nom )')
+    .select('id, advisor_id, prenom, nom, advisor:advisors!clients_advisor_id_fkey ( prenom, nom )')
     .eq('telephone_key', telephoneKey(telephone))
   if (exceptId) query = query.neq('id', exceptId)
 
@@ -194,12 +221,20 @@ async function duplicatePhoneError(telephone: string, exceptId?: string): Promis
   if (!data) return null
 
   const row = data as unknown as {
+    advisor_id: string
     prenom: string
     nom: string
     advisor: { prenom: string; nom: string } | null
   }
-  const owner = row.advisor ? `${row.advisor.prenom} ${row.advisor.nom}` : 'un autre conseiller'
-  return `Ce numéro appartient déjà au client ${row.prenom} ${row.nom}, suivi par ${owner}.`
+
+  if (actor.role === 'admin' || actor.role === 'systeme') {
+    const owner = row.advisor ? `${row.advisor.prenom} ${row.advisor.nom}` : 'un autre conseiller'
+    return `Ce numéro appartient déjà au client ${row.prenom} ${row.nom}, suivi par ${owner}.`
+  }
+  if (row.advisor_id === actor.id) {
+    return `Ce numéro appartient déjà à votre client ${row.prenom} ${row.nom}.`
+  }
+  return "Ce numéro est déjà enregistré pour le client d'un autre conseiller. Contactez l'administration."
 }
 
 export async function createClientRecord(
@@ -207,7 +242,7 @@ export async function createClientRecord(
   values: ClientFormValues,
   actor: Actor,
 ): Promise<string> {
-  const duplicate = await duplicatePhoneError(values.telephone)
+  const duplicate = await duplicatePhoneError(values.telephone, actor)
   if (duplicate) throw new Error(duplicate)
 
   const columns = toColumns(values)
@@ -218,7 +253,7 @@ export async function createClientRecord(
     .insert({
       ...columns,
       advisor_id: advisorId,
-      user_id: await matchingAccountId(columns.email),
+      user_id: await matchingAccountId(columns.email, values.telephone),
     })
     .select('id')
     .single()
@@ -227,7 +262,7 @@ export async function createClientRecord(
     // The unique index is the real guard; the check above only makes the
     // common case readable. Two simultaneous creations land here.
     if (error.code === '23505') {
-      throw new Error((await duplicatePhoneError(values.telephone)) ?? 'Ce numéro existe déjà.')
+      throw new Error((await duplicatePhoneError(values.telephone, actor)) ?? 'Ce numéro existe déjà.')
     }
     throw new Error(error.message)
   }
@@ -254,11 +289,11 @@ export async function updateClientRecord(
   const existing = await getClient(clientId, options)
   if (!existing) throw new Error('Client introuvable.')
 
-  const duplicate = await duplicatePhoneError(values.telephone, clientId)
+  const duplicate = await duplicatePhoneError(values.telephone, actor, clientId)
   if (duplicate) throw new Error(duplicate)
 
   const columns = toColumns(values)
-  const accountId = await matchingAccountId(columns.email)
+  const accountId = await matchingAccountId(columns.email, values.telephone)
 
   const supabase = createAdminClient()
   const { error } = await supabase
@@ -268,7 +303,7 @@ export async function updateClientRecord(
 
   if (error) {
     if (error.code === '23505') {
-      throw new Error((await duplicatePhoneError(values.telephone, clientId)) ?? 'Ce numéro existe déjà.')
+      throw new Error((await duplicatePhoneError(values.telephone, actor, clientId)) ?? 'Ce numéro existe déjà.')
     }
     throw new Error(error.message)
   }

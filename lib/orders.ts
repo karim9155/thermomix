@@ -225,12 +225,20 @@ export async function createOrder(input: {
   )
 }
 
-export async function getOrder(reference: string): Promise<Order | undefined> {
+/**
+ * One order, read with the service-role client — so the caller MUST say
+ * whose it is. `userId` is the signed-in customer from the guard: an order
+ * placed by someone else reads as missing, exactly like one that doesn't
+ * exist. Without it, anyone holding (or guessing) a reference could view
+ * another person's order.
+ */
+export async function getOrder(reference: string, userId: string): Promise<Order | undefined> {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('orders')
     .select(ORDER_SELECT)
     .eq('reference', reference)
+    .eq('user_id', userId)
     .maybeSingle()
 
   if (error) {
