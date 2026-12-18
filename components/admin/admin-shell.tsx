@@ -34,7 +34,7 @@ const SECTIONS: ConsoleNavSection[] = [
         label: 'Commandes',
         icon: <Truck {...ICON} />,
         exact: true,
-        alsoMatches: ['/admin-r/livraisons'],
+        alsoMatches: ['/admin-r/livraisons', '/admin-r/nouvelle-commande'],
       },
       { href: '/admin-r/clientele', label: 'Clients', icon: <UserRound {...ICON} /> },
       { href: '/admin-r/devis', label: 'Devis', icon: <FileSignature {...ICON} /> },

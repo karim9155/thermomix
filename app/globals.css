@@ -5479,3 +5479,17 @@ li.ranking-me {
 .complaint-facts { margin-bottom: 16px; }
 .complaint-sent { margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: #e9f7ef; color: #146c43; font-size: 14px; }
 .compte-detail-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Nouvelle commande: choosing the client */
+.order-client-picker { display: grid; gap: 16px; max-width: 760px; }
+.order-client-new { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; border: 1px dashed #9cc7b1; transition: background .15s; }
+.order-client-new:hover { background: #f2f8f5; }
+.order-client-new > svg { color: var(--green, #00a65a); flex: none; }
+.order-client-new > span, .order-client-list a > span:first-child { display: grid; gap: 2px; }
+.order-client-search { display: flex; align-items: center; gap: 8px; border: 1px solid #d7dcda; border-radius: 8px; padding: 0 12px; margin-bottom: 12px; color: var(--muted); }
+.order-client-search input { flex: 1; border: 0; outline: 0; padding: 10px 0; font: inherit; background: transparent; color: var(--ink); }
+.order-client-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.order-client-list a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 8px; border-top: 1px solid #eef1f0; color: inherit; text-decoration: none; font-size: 14px; }
+.order-client-list li:first-child a { border-top: 0; }
+.order-client-list a:hover { background: #f6f8f7; }
+.order-client-list .admin-muted { font-size: 12.5px; }

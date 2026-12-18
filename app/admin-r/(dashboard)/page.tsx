@@ -1,4 +1,5 @@
-import { PackageX, Truck, Wallet } from 'lucide-react'
+import Link from 'next/link'
+import { PackageX, Plus, Truck, Wallet } from 'lucide-react'
 import { getDashboardStats } from '@/lib/admin/dashboard'
 import { listOrders, DELIVERY_STATUSES } from '@/lib/admin/orders'
 import { LivraisonsTable } from '@/components/admin/livraisons-table'
@@ -22,7 +23,12 @@ export default async function AdminCommandesPage() {
 
   return (
     <div className="admin-page">
-      <h1>Commandes</h1>
+      <div className="admin-section-heading">
+        <h1>Commandes</h1>
+        <Link href="/admin-r/nouvelle-commande" className="primary-button">
+          <Plus size={17} /> Nouvelle commande
+        </Link>
+      </div>
 
       <div className="admin-stat-grid">
         {DELIVERY_STATUSES.map((status) => (
