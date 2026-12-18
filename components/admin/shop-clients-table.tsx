@@ -32,16 +32,38 @@ function phoneDigits(telephone: string): string {
   return telephone.replace(/\D/g, '').slice(-8)
 }
 
+/** Advisor filter: everyone, the shop's own clients, or one advisor's. */
+const ALL = ''
+const SHOP = 'inocasa'
+
 export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
   const [query, setQuery] = useState('')
+  const [advisorFilter, setAdvisorFilter] = useState(ALL)
+  const [kind, setKind] = useState<'' | 'clients' | 'prospects'>('')
+
+  // Only the advisors who actually follow someone, by name.
+  const advisors = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const client of clients) if (client.advisor) byId.set(client.advisor.id, client.advisor.name)
+    return [...byId.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  }, [clients])
+  const prospectCount = useMemo(() => clients.filter((client) => client.isProspect).length, [clients])
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase()
-    if (!term) return clients
     const needles = phoneNeedles(term)
 
     return clients.filter((client) => {
+      if (advisorFilter === SHOP && client.advisor) return false
+      if (advisorFilter !== ALL && advisorFilter !== SHOP && client.advisor?.id !== advisorFilter) return false
+      if (kind === 'clients' && client.isProspect) return false
+      if (kind === 'prospects' && !client.isProspect) return false
+
+      if (!term) return true
       if (client.name.toLowerCase().includes(term)) return true
+      if (client.advisor?.name.toLowerCase().includes(term)) return true
       if (client.ville.toLowerCase().includes(term)) return true
       if (client.emails.some((email) => email.toLowerCase().includes(term))) return true
       return needles.length > 0 && client.telephones.some((phone) => {
@@ -49,7 +71,7 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
         return needles.some((needle) => digits.includes(needle))
       })
     })
-  }, [clients, query])
+  }, [clients, query, advisorFilter, kind])
 
   return (
     <div>
@@ -58,10 +80,36 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
           {visible.length} client{visible.length > 1 ? 's' : ''}
           {visible.length !== clients.length ? ` sur ${clients.length}` : ''}
         </p>
+        <div className="client-filters">
+          <select
+            aria-label="Filtrer par conseiller"
+            value={advisorFilter}
+            onChange={(event) => setAdvisorFilter(event.target.value)}
+          >
+            <option value={ALL}>Tous les conseillers</option>
+            <option value={SHOP}>InoCasa (sans conseiller)</option>
+            {advisors.map((advisor) => (
+              <option key={advisor.id} value={advisor.id}>
+                {advisor.name}
+              </option>
+            ))}
+          </select>
+          {prospectCount > 0 ? (
+            <select
+              aria-label="Clients ou prospects"
+              value={kind}
+              onChange={(event) => setKind(event.target.value as typeof kind)}
+            >
+              <option value="">Clients et prospects</option>
+              <option value="clients">Clients</option>
+              <option value="prospects">Prospects ({prospectCount})</option>
+            </select>
+          ) : null}
+        </div>
         <div className="admin-search">
           <Search size={16} />
           <input
-            placeholder="Nom, téléphone, email ou ville"
+            placeholder="Nom, téléphone, email, ville ou conseiller"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -79,6 +127,7 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
                 <th>Téléphone</th>
                 <th>Email</th>
                 <th>Ville</th>
+                <th>Conseiller</th>
                 <th>Commandes</th>
                 <th>Total dépensé</th>
                 <th>Dernière commande</th>
@@ -97,10 +146,14 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
                     {client.hasAccount ? (
                       <span className="admin-badge badge-green order-source-tag">Compte client</span>
                     ) : null}
+                    {client.isProspect ? (
+                      <span className="admin-badge badge-gray order-source-tag">Prospect</span>
+                    ) : null}
                   </td>
                   <td>{client.telephone || '—'}</td>
                   <td>{client.email ?? '—'}</td>
                   <td>{client.ville || '—'}</td>
+                  <td>{client.advisor ? client.advisor.name : <span className="admin-muted">InoCasa</span>}</td>
                   <td>{client.orderCount}</td>
                   <td>{formatPrice(client.totalSpent)}</td>
                   <td>

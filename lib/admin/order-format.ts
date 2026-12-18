@@ -7,7 +7,8 @@ export type DeliveryStatus = 'en_preparation' | 'en_cours_de_livraison' | 'livre
 export type PaymentStatus = 'en_attente' | 'payee' | 'annulee'
 // 'comptant' and 'echelonne' are advisor sales (migration 0014): paid in
 // cash or by instalments, collected by the shop rather than at checkout.
-export type PaymentMethod = 'livraison' | 'en_ligne' | 'comptant' | 'echelonne'
+// 'precommande' (migration 0029): paid by transfers before the goods leave.
+export type PaymentMethod = 'livraison' | 'en_ligne' | 'comptant' | 'echelonne' | 'precommande' | 'facilite'
 export type OrderSource = 'web' | 'conseiller'
 
 export const DELIVERY_STATUSES: DeliveryStatus[] = [

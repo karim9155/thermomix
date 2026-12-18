@@ -10,6 +10,13 @@ import {
   attributeCustomer,
   checkAdvisorCode,
 } from '@/lib/conseiller/affiliation'
+import {
+  checkPromoCode,
+  claimPromoCode,
+  releasePromoCode,
+  type CheckedPromo,
+} from '@/lib/promo/codes'
+import { computeInvoice } from '@/lib/invoice/compute'
 
 export async function POST(request: NextRequest) {
   let body: unknown
@@ -39,7 +46,7 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const { customer, items, advisorCode } = parsed.data
+  const { customer, items, advisorCode, promoCode } = parsed.data
 
   // A code typed at checkout is checked before anything else is done, so
   // a typo is reported instead of silently ordering without an advisor.
@@ -89,9 +96,36 @@ export async function POST(request: NextRequest) {
     })
   }
 
-  const subtotalHT = lines.reduce((sum, line) => sum + line.priceHT * line.quantity, 0)
-  const totalTTC = lines.reduce((sum, line) => sum + line.priceTTC * line.quantity, 0)
-  const totalTVA = totalTTC - subtotalHT
+  // A promo code is checked against the lines just priced from the
+  // catalogue; its discount comes off the products only.
+  let promo: CheckedPromo | null = null
+  if (promoCode) {
+    const checked = await checkPromoCode(
+      promoCode,
+      customerUser.id,
+      lines.map((line) => ({
+        category: productsBySku.get(line.sku)!.category,
+        priceTTC: line.priceTTC,
+        quantity: line.quantity,
+      })),
+    )
+    if ('error' in checked) {
+      return NextResponse.json({ error: checked.error, field: 'promoCode' }, { status: 400 })
+    }
+    promo = checked
+  }
+  const discountTTC = promo?.discount ?? 0
+
+  const grossTTC = lines.reduce((sum, line) => sum + line.priceTTC * line.quantity, 0)
+  // Stored net of the discount, HT and TVA derived as on the invoice.
+  const { totals } = computeInvoice({
+    lines: lines.map((line) => ({ ...line, designation: line.name })),
+    discountTTC,
+    deliveryTTC: 0,
+  })
+  const subtotalHT = totals.htAfterDiscount
+  const totalTTC = Math.round((grossTTC - discountTTC) * 1000) / 1000
+  const totalTVA = Math.round((totalTTC - subtotalHT) * 1000) / 1000
   // The fiscal stamp only applies to cash-on-delivery: it's the postal/COD
   // stamp duty, not a fee on the online card payment.
   const timbreFiscal = customer.paymentMethod === 'cash' ? TIMBRE_FISCAL : 0
@@ -119,18 +153,36 @@ export async function POST(request: NextRequest) {
   }
   const advisorId = await advisorForNewOrder(customerUser.id)
 
-  const order = await createOrder({
-    customer,
-    items: lines,
-    subtotalHT,
-    totalTVA,
-    totalTTC,
-    timbreFiscal,
-    deliveryFee,
-    paymentMethod: customer.paymentMethod,
-    userId: customerUser.id,
-    advisorId,
-  })
+  // The use is taken last, once the order is otherwise valid, and given
+  // back if the order can't be written.
+  if (promo && !(await claimPromoCode(promo.promo.id))) {
+    return NextResponse.json(
+      { error: 'Ce code promo vient d’être épuisé.', field: 'promoCode' },
+      { status: 409 },
+    )
+  }
+
+  let order: Awaited<ReturnType<typeof createOrder>>
+  try {
+    order = await createOrder({
+      customer,
+      items: lines,
+      subtotalHT,
+      totalTVA,
+      totalTTC,
+      timbreFiscal,
+      deliveryFee,
+      paymentMethod: customer.paymentMethod,
+      userId: customerUser.id,
+      advisorId,
+      discountTTC,
+      promoCodeId: promo?.promo.id ?? null,
+      promoCode: promo?.promo.code ?? null,
+    })
+  } catch (error) {
+    if (promo) await releasePromoCode(promo.promo.id)
+    throw error
+  }
 
   sendOrderEmails(order).catch((error) => {
     console.error('[commande] Échec inattendu de sendOrderEmails:', error)

@@ -185,6 +185,7 @@ export async function buildReceiptPdf(order: AdminOrderDetail): Promise<Uint8Arr
     text(value, RIGHT - 8, { size: strong ? 12 : 10, font: strong ? bold : regular, align: 'right' })
     y -= strong ? 20 : 15
   }
+  if (order.discountTTC > 0) totalRow('Remise TTC', `- ${formatPrice(order.discountTTC)}`)
   totalRow('Sous-total HT', formatPriceHT(order.subtotalHT))
   totalRow('TVA', formatPriceHT(order.totalTVA))
   totalRow('Total TTC', formatPrice(order.totalTTC))

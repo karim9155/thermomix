@@ -13,6 +13,7 @@ import {
   reorderProductImages,
   getProductSlugBySku,
 } from '@/lib/admin/products'
+import { addUnits, deleteUnit } from '@/lib/admin/units'
 
 export type ActionState = { error?: string; success?: boolean }
 
@@ -168,5 +169,49 @@ export async function reorderProductImagesAction(
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
 
+  return { success: true }
+}
+
+// ---------- SERIAL NUMBERS ----------
+
+export type AddUnitsState = {
+  error?: string
+  result?: { added: number; duplicates: string[]; invalid: string[] }
+}
+
+/**
+ * Puts serials on the shelf for a tracked product: one per line (commas
+ * and semicolons work too), as pasted from the client's list.
+ */
+export async function addUnitsAction(
+  sku: string,
+  serialsText: string,
+  receivedAt: string,
+): Promise<AddUnitsState> {
+  if (receivedAt && !/^\d{4}-\d{2}-\d{2}$/.test(receivedAt)) return { error: 'Date invalide.' }
+  const serials = serialsText.split(/[\r\n,;]+/)
+  if (serials.length > 2000) return { error: 'Pas plus de 2 000 numéros à la fois.' }
+
+  let result: AddUnitsState['result']
+  try {
+    await requireAdmin()
+    result = await addUnits(sku, serials, receivedAt || null)
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
+  }
+
+  await revalidateProductImagePaths(sku)
+  return { result }
+}
+
+export async function deleteUnitAction(sku: string, unitId: string): Promise<ActionState> {
+  try {
+    await requireAdmin()
+    await deleteUnit(unitId)
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
+  }
+
+  await revalidateProductImagePaths(sku)
   return { success: true }
 }

@@ -107,12 +107,14 @@ export function ProductForm({
     setValue,
     getValues,
     control,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: initialValues,
   })
 
+  const trackSerials = watch('trackSerials')
   const featureFields = useFieldArray({ control, name: 'features' })
   const includedFields = useFieldArray({ control, name: 'included' })
 
@@ -178,6 +180,17 @@ export function ProductForm({
             {errors.name ? <span className="field-error">{errors.name.message}</span> : null}
           </label>
 
+          <label className="wide">
+            Nom sur la facture (facultatif)
+            <input
+              {...register('invoiceName')}
+              placeholder="Ex. Thermomix TM7 230V TN"
+              aria-invalid={!!errors.invoiceName}
+            />
+            <small>Désignation imprimée sur les factures et devis. Vide = le nom ci-dessus.</small>
+            {errors.invoiceName ? <span className="field-error">{errors.invoiceName.message}</span> : null}
+          </label>
+
           <label>
             Catégorie
             <select {...register('category')} aria-invalid={!!errors.category}>
@@ -241,12 +254,14 @@ export function ProductForm({
               min={0}
               step={1}
               inputMode="numeric"
+              readOnly={trackSerials}
               {...register('stockQuantity', { valueAsNumber: true })}
               aria-invalid={!!errors.stockQuantity}
             />
             <small>
-              Diminue automatiquement d&apos;une unité par article lorsqu&apos;une commande passe
-              à « Livrée ». À 0, le produit est affiché en rupture et ne peut plus être commandé.
+              {trackSerials
+                ? 'Calculée automatiquement : le nombre de numéros de série en stock (section ci-dessous).'
+                : 'Diminue automatiquement d’une unité par article lorsqu’une commande passe à « Livrée ». À 0, le produit est affiché en rupture et ne peut plus être commandé.'}
             </small>
             {errors.stockQuantity ? (
               <span className="field-error">{errors.stockQuantity.message}</span>
@@ -255,6 +270,22 @@ export function ProductForm({
           <label className="admin-checkbox">
             <input type="checkbox" {...register('isFeatured')} />
             Mis en avant sur la page d&apos;accueil
+          </label>
+          <label>
+            Garantie (mois)
+            <input
+              type="number"
+              min={12}
+              max={120}
+              {...register('warrantyMonths', { valueAsNumber: true })}
+              aria-invalid={!!errors.warrantyMonths}
+            />
+            <small>À partir de la date de vente, suivie par numéro de série.</small>
+            {errors.warrantyMonths ? <span className="field-error">{errors.warrantyMonths.message}</span> : null}
+          </label>
+          <label className="admin-checkbox">
+            <input type="checkbox" {...register('trackSerials')} />
+            Suivi par numéro de série (un numéro d&apos;usine par appareil)
           </label>
         </div>
       </section>

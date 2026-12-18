@@ -6,18 +6,23 @@ import type { DeliveryStatus, OrderSource, PaymentMethod, PaymentStatus } from '
 
 // ---------- CLIENT IDS ----------
 //
-// The shop has no clients table: a client is worked out from customer
-// accounts and orders every time it is read (see groupClients below), so
-// its id has to be something those two sources can rebuild:
+// The admin's one list of clients. A client is worked out from three
+// sources every time it is read (see groupClients below): customer
+// accounts, orders, and the `clients` table where advisors keep their
+// clients and prospects. Its id has to be something those sources can
+// rebuild:
 //
 //   a-<auth user id>   a customer account
 //   t-<8 digits>       guest orders sharing a phone number
 //   o-<reference>      a guest order with no usable phone number
+//   c-<clients.id>     an advisor's client matching none of the above
+//                      (typically a prospect who hasn't bought yet)
 //
 // A `t-` id can point at an account: when exactly one account uses that
 // number, its guest orders belong to that account. The order page links
 // with clientIdForOrder() without knowing that, and the client page
-// redirects to the account id.
+// redirects to the account id. A `c-` id redirects the same way once the
+// advisor's client has an account or an order.
 
 export function clientIdForOrder(order: {
   userId: string | null
@@ -38,6 +43,14 @@ export type ClientListItem = {
   email: string | null
   ville: string
   hasAccount: boolean
+  /**
+   * The advisor following this client: the owner of their advisor client
+   * record, else the advisor their account is attributed to (link or code).
+   * Null for a client of the shop itself.
+   */
+  advisor: { id: string; name: string } | null
+  /** An advisor's client who has never ordered. */
+  isProspect: boolean
   /** Not cancelled. */
   orderCount: number
   /** Sum of non-cancelled orders, fees and stamp included. */
@@ -73,7 +86,19 @@ export type ClientContact = {
 
 export type ClientDetail = ClientListItem & {
   adresse: string
+  /** CIN or matricule fiscal, from the advisor's record or the latest order. */
+  cinMf: string | null
   contact: ClientContact
+  /** What an advisor entered about this client, when one did. */
+  advisorRecord: {
+    id: string
+    age: number | null
+    sexe: 'F' | 'H' | null
+    notes: string | null
+    createdAt: string
+  } | null
+  /** How the account is tied to an advisor, when it is. */
+  attribution: { advisorId: string; source: 'lien' | 'admin'; since: string } | null
   stats: {
     orderCount: number
     totalSpent: number
@@ -107,6 +132,35 @@ type OrderRow = {
   delivery_method: string | null
   source: string
   user_id: string | null
+  client_id: string | null
+  cin_mf: string | null
+}
+
+/** An advisor's client or prospect (the `clients` table). */
+type AdvisorClientRow = {
+  id: string
+  advisor_id: string
+  prenom: string
+  nom: string
+  telephone: string
+  telephone_key: string
+  email: string | null
+  cin_mf: string | null
+  adresse: string
+  ville: string
+  gouvernorat: string
+  annee_naissance: number | null
+  sexe: 'F' | 'H' | null
+  notes: string | null
+  user_id: string | null
+  created_at: string
+}
+
+type AttributionRow = {
+  user_id: string
+  advisor_id: string
+  source: 'lien' | 'admin'
+  clicked_at: string
 }
 
 type ProfileRow = {
@@ -140,7 +194,7 @@ async function loadOrders(): Promise<OrderRow[]> {
     supabase
       .from('orders')
       .select(
-        'id, reference, created_at, prenom, nom, telephone, email, adresse, ville, gouvernorat, total_ttc, timbre_fiscal, delivery_fee, status, delivery_status, payment_method, delivery_method, source, user_id',
+        'id, reference, created_at, prenom, nom, telephone, email, adresse, ville, gouvernorat, total_ttc, timbre_fiscal, delivery_fee, status, delivery_status, payment_method, delivery_method, source, user_id, client_id, cin_mf',
       )
       .or('source.eq.web,invoiced_at.not.is.null')
       .order('created_at', { ascending: false })
@@ -213,11 +267,73 @@ async function loadAccounts(): Promise<Map<string, Account>> {
   return all
 }
 
+type AdvisorData = {
+  /** Advisors' clients and prospects, oldest first. */
+  records: AdvisorClientRow[]
+  attributions: Map<string, AttributionRow>
+  advisorNames: Map<string, string>
+}
+
+/** Everything that ties a client to an advisor. */
+async function loadAdvisorData(): Promise<AdvisorData> {
+  const supabase = createAdminClient()
+
+  const [records, attributions, advisors] = await Promise.all([
+    fetchAll((from, to) =>
+      supabase
+        .from('clients')
+        .select(
+          'id, advisor_id, prenom, nom, telephone, telephone_key, email, cin_mf, adresse, ville, gouvernorat, annee_naissance, sexe, notes, user_id, created_at',
+        )
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase
+        .from('customer_attributions')
+        .select('user_id, advisor_id, source, clicked_at')
+        .order('user_id')
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase.from('advisors').select('user_id, prenom, nom').order('user_id').range(from, to),
+    ),
+  ]).catch((error: Error) => {
+    throw new Error(`Impossible de charger les clients des conseillers : ${error.message}`)
+  })
+
+  return {
+    records: records as unknown as AdvisorClientRow[],
+    attributions: new Map(
+      (attributions as unknown as AttributionRow[]).map((row) => [row.user_id, row]),
+    ),
+    advisorNames: new Map(
+      (advisors as { user_id: string; prenom: string; nom: string }[]).map((row) => [
+        row.user_id,
+        `${row.prenom} ${row.nom}`.trim(),
+      ]),
+    ),
+  }
+}
+
+/** Every source a client is built from, loaded at once. */
+async function loadAll() {
+  const [orders, accounts, advisorData] = await Promise.all([
+    loadOrders(),
+    loadAccounts(),
+    loadAdvisorData(),
+  ])
+  return { groups: groupClients(orders, accounts, advisorData.records), advisorData }
+}
+
 // ---------- GROUPING ----------
 
 type Group = {
   id: string
   account?: Account
+  /** The advisor's client record this client matches, if any. */
+  record?: AdvisorClientRow
   orders: OrderRow[] // newest first
 }
 
@@ -226,8 +342,17 @@ type Group = {
  * using its phone number (profile or any of that account's own orders),
  * but only when exactly one account uses it; otherwise guest orders
  * sharing a number make a client of their own.
+ *
+ * An advisor's client record then joins the client it is the same person
+ * as: its linked account, the client holding its order forms, or the
+ * client using its phone number — in that order. A record matching none
+ * (a prospect, usually) is a client of its own.
  */
-function groupClients(orders: OrderRow[], accounts: Map<string, Account>): Map<string, Group> {
+function groupClients(
+  orders: OrderRow[],
+  accounts: Map<string, Account>,
+  records: AdvisorClientRow[],
+): Map<string, Group> {
   const groups = new Map<string, Group>()
 
   // Customer accounts, including the ones that never ordered.
@@ -289,6 +414,38 @@ function groupClients(orders: OrderRow[], accounts: Map<string, Account>): Map<s
     group.orders.sort((a, b) => b.created_at.localeCompare(a.created_at))
   }
 
+  // Advisors' client records.
+  const groupByRecordOrder = new Map<string, Group>()
+  for (const group of groups.values()) {
+    for (const order of group.orders) {
+      if (order.client_id && !groupByRecordOrder.has(order.client_id)) {
+        groupByRecordOrder.set(order.client_id, group)
+      }
+    }
+  }
+  const groupByPhone = (key: string): Group | undefined => {
+    if (key.length !== 8) return undefined
+    const owners = accountsByPhone.get(key)
+    if (owners && owners.size === 1) return groups.get(`a-${[...owners][0]}`)
+    return groups.get(`t-${key}`)
+  }
+
+  for (const record of records) {
+    const match =
+      (record.user_id ? groups.get(`a-${record.user_id}`) : undefined) ??
+      groupByRecordOrder.get(record.id) ??
+      groupByPhone(record.telephone_key)
+    // A phone number is unique among records, so two records only meet
+    // here through an account; the second one then stands on its own
+    // rather than hiding the first.
+    if (match && !match.record) {
+      match.record = record
+    } else {
+      const id = `c-${record.id}`
+      groups.set(id, { id, record, orders: [] })
+    }
+  }
+
   return groups
 }
 
@@ -325,28 +482,58 @@ function uniquePhones(values: (string | null | undefined)[]): string[] {
   return out
 }
 
-type ClientExtras = { adresse: string; firstOrderAt: string | null; contact: ClientContact }
+type ClientExtras = {
+  adresse: string
+  cinMf: string | null
+  firstOrderAt: string | null
+  contact: ClientContact
+}
 
-function toListItem(group: Group): ClientListItem & ClientExtras {
-  const { account, orders } = group
+/**
+ * The advisor following a client: whoever owns their client record, else
+ * the advisor their account is attributed to.
+ */
+function advisorOf(group: Group, data: AdvisorData): ClientListItem['advisor'] {
+  const id =
+    group.record?.advisor_id ??
+    (group.account ? data.attributions.get(group.account.userId)?.advisor_id : undefined)
+  if (!id) return null
+  return { id, name: data.advisorNames.get(id) || '—' }
+}
+
+function toListItem(group: Group, data: AdvisorData): ClientListItem & ClientExtras {
+  const { account, record, orders } = group
   const profile = account?.profile
   const latest = orders[0]
   const counted = orders.filter((order) => !isCancelled(order))
 
-  const prenom = profile?.prenom || account?.metaPrenom || latest?.prenom || ''
-  const nom = profile?.nom || account?.metaNom || latest?.nom || ''
+  // What the customer typed themself comes first, then what their advisor
+  // entered, then the latest order.
+  const prenom = profile?.prenom || record?.prenom || account?.metaPrenom || latest?.prenom || ''
+  const nom = profile?.nom || record?.nom || account?.metaNom || latest?.nom || ''
 
-  const telephones = uniquePhones([profile?.telephone, ...orders.map((order) => order.telephone)])
-  const emails = unique([account?.email, ...orders.map((order) => order.email)])
+  const telephones = uniquePhones([
+    profile?.telephone,
+    record?.telephone,
+    ...orders.map((order) => order.telephone),
+  ])
+  const emails = unique([account?.email, record?.email, ...orders.map((order) => order.email)])
 
   // An in-store order carries the shop's address, not the client's, so the
-  // address comes from the profile or the latest home delivery.
+  // address comes from the profile, the advisor's record or the latest
+  // home delivery.
   const home = orders.find((order) => order.delivery_method !== 'boutique')
   const place = profile?.adresse
     ? { adresse: profile.adresse, ville: profile.ville, gouvernorat: profile.gouvernorat }
-    : home
-      ? { adresse: home.adresse, ville: home.ville, gouvernorat: home.gouvernorat }
-      : { adresse: '', ville: profile?.ville ?? '', gouvernorat: profile?.gouvernorat ?? '' }
+    : record?.adresse
+      ? { adresse: record.adresse, ville: record.ville, gouvernorat: record.gouvernorat }
+      : home
+        ? { adresse: home.adresse, ville: home.ville, gouvernorat: home.gouvernorat }
+        : {
+            adresse: '',
+            ville: profile?.ville || record?.ville || '',
+            gouvernorat: profile?.gouvernorat || record?.gouvernorat || '',
+          }
   const adresse = [place.adresse, place.ville, place.gouvernorat].filter(Boolean).join(', ')
 
   return {
@@ -356,6 +543,9 @@ function toListItem(group: Group): ClientListItem & ClientExtras {
     email: emails[0] ?? null,
     ville: place.ville,
     hasAccount: Boolean(account),
+    advisor: advisorOf(group, data),
+    isProspect: Boolean(record) && orders.length === 0,
+    cinMf: record?.cin_mf || orders.find((order) => order.cin_mf)?.cin_mf || null,
     orderCount: counted.length,
     totalSpent: counted.reduce((sum, order) => sum + orderAmount(order), 0),
     lastOrderAt: latest?.created_at ?? null,
@@ -369,14 +559,22 @@ function toListItem(group: Group): ClientListItem & ClientExtras {
 
 // ---------- PUBLIC API ----------
 
-/** Every client, most recent buyer first; accounts that never ordered last. */
+/**
+ * Every client — shop customers, advisors' clients and their prospects —
+ * most recent buyer first; those who never ordered last.
+ */
 export async function listShopClients(): Promise<ClientListItem[]> {
-  const [orders, accounts] = await Promise.all([loadOrders(), loadAccounts()])
-  const groups = groupClients(orders, accounts)
+  const { groups, advisorData } = await loadAll()
 
   return [...groups.values()]
     .map((group) => {
-      const { adresse: _adresse, firstOrderAt: _first, contact: _contact, ...item } = toListItem(group)
+      const {
+        adresse: _adresse,
+        cinMf: _cinMf,
+        firstOrderAt: _first,
+        contact: _contact,
+        ...item
+      } = toListItem(group, advisorData)
       return item
     })
     .sort((a, b) => {
@@ -397,24 +595,27 @@ const ID_BATCH = 50
 export async function getShopClient(
   id: string,
 ): Promise<ClientDetail | { redirectTo: string } | undefined> {
-  const [orders, accounts] = await Promise.all([loadOrders(), loadAccounts()])
-  const groups = groupClients(orders, accounts)
+  const { groups, advisorData } = await loadAll()
 
-  let group = groups.get(id)
-  if (!group && (id.startsWith('t-') || id.startsWith('o-'))) {
-    // The number (or order) was folded into an account.
+  const group = groups.get(id)
+  if (!group && (id.startsWith('t-') || id.startsWith('o-') || id.startsWith('c-'))) {
+    // The number, order or advisor's record was folded into another client.
+    const key = id.slice(2)
     const owner = [...groups.values()].find((candidate) =>
-      candidate.orders.some((order) =>
-        id.startsWith('t-')
-          ? !order.user_id && telephoneKey(order.telephone) === id.slice(2)
-          : order.reference === id.slice(2),
-      ),
+      id.startsWith('c-')
+        ? candidate.record?.id === key
+        : candidate.orders.some((order) =>
+            id.startsWith('t-')
+              ? !order.user_id && telephoneKey(order.telephone) === key
+              : order.reference === key,
+          ),
     )
     if (owner) return { redirectTo: owner.id }
   }
   if (!group) return undefined
 
-  const base = toListItem(group)
+  const base = toListItem(group, advisorData)
+  const attribution = group.account ? advisorData.attributions.get(group.account.userId) : undefined
   const supabase = createAdminClient()
   const orderIds = group.orders.map((order) => order.id)
 
@@ -487,8 +688,22 @@ export async function getShopClient(
     }
   }
 
+  const { record } = group
+
   return {
     ...base,
+    advisorRecord: record
+      ? {
+          id: record.id,
+          age: record.annee_naissance ? new Date().getFullYear() - record.annee_naissance : null,
+          sexe: record.sexe,
+          notes: record.notes,
+          createdAt: record.created_at,
+        }
+      : null,
+    attribution: attribution
+      ? { advisorId: attribution.advisor_id, source: attribution.source, since: attribution.clicked_at }
+      : null,
     stats: {
       orderCount: counted.length,
       totalSpent: base.totalSpent,

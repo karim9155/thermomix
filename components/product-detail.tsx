@@ -179,6 +179,9 @@ export function ProductDetail({ product, related }: { product: Product; related:
 
           <strong className="detail-price">{formatPrice(product.priceTTC)}</strong>
           <p className="detail-tva-note">Prix TTC, TVA 19% incluse</p>
+          <p className="detail-warranty">
+            Garantie {product.warrantyMonths % 12 === 0 ? `${product.warrantyMonths / 12} an${product.warrantyMonths > 12 ? 's' : ''}` : `${product.warrantyMonths} mois`}
+          </p>
 
           <p>{product.shortDescription}</p>
 

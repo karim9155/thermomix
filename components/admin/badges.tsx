@@ -47,6 +47,8 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   // Also used by sales the admin enters at the shop, not only advisors'.
   comptant: 'Comptant',
   echelonne: 'Échelonné (conseiller)',
+  precommande: 'Précommande (virements)',
+  facilite: 'Facilité (effets)',
 }
 
 export function paymentMethodLabel(method: PaymentMethod): string {

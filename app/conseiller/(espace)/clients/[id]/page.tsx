@@ -58,6 +58,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             nom: client.nom,
             telephone: client.telephone,
             email: client.email ?? '',
+            cinMf: client.cinMf ?? '',
             adresse: client.adresse,
             ville: client.ville,
             gouvernorat: client.gouvernorat,

@@ -11,6 +11,8 @@ export const productFormSchema = z.object({
       'Minuscules, chiffres et tirets uniquement, sans accents ni espaces.',
     ),
   name: z.string().trim().min(1, 'Le nom est obligatoire.'),
+  // Wording printed on invoices and quotes; '' = use the name above.
+  invoiceName: z.string().trim().max(120, 'Nom de facturation trop long.'),
   category: z.enum(['robot', 'accessoire'], { message: 'Choisissez une catégorie.' }),
   priceHT: z.number({ message: 'Prix HT invalide.' }).positive('Le prix HT doit être positif.'),
   tva: z.number({ message: 'TVA invalide.' }).min(0).max(1),
@@ -38,6 +40,15 @@ export const productFormSchema = z.object({
     .min(0, 'La quantité ne peut pas être négative.')
     .max(100000),
   isFeatured: z.boolean(),
+  // Stocked as one unit per factory serial number (product_units); the
+  // count is then computed by the database and stockQuantity ignored.
+  trackSerials: z.boolean(),
+  // Warranty from the sale date (CGV art. 11: at least the legal year).
+  warrantyMonths: z
+    .number({ message: 'Durée invalide.' })
+    .int('Nombre de mois entier.')
+    .min(12, 'Au moins 12 mois (garantie légale).')
+    .max(120),
   sortOrder: z.number({ message: 'Ordre invalide.' }).int(),
 })
 
@@ -47,6 +58,7 @@ export const emptyProductFormValues: ProductFormValues = {
   sku: '',
   slug: '',
   name: '',
+  invoiceName: '',
   category: 'accessoire',
   priceHT: 0,
   tva: 0.19,
@@ -58,5 +70,7 @@ export const emptyProductFormValues: ProductFormValues = {
   sourceUrl: '',
   stockQuantity: 0,
   isFeatured: false,
+  trackSerials: false,
+  warrantyMonths: 12,
   sortOrder: 0,
 }

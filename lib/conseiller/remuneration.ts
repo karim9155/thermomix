@@ -50,6 +50,24 @@ export async function reconcileSaleCommission(orderId: string, actorId: string |
   if (error) {
     console.error(`[remuneration] Échec du calcul des primes (commande ${orderId}):`, error)
   }
+  // The installer's pay follows the same events (a cancellation takes it
+  // back), so it is brought in line at the same moments.
+  const { error: installError } = await supabase.rpc('reconcile_installation_pay', {
+    p_order: orderId,
+    p_actor: actorId,
+  })
+  if (installError) {
+    console.error(`[remuneration] Échec du calcul de l’installation (commande ${orderId}):`, installError)
+  }
+}
+
+/** The installer's pay for one order, reporting failure (admin action). */
+export async function reconcileInstallationPay(orderId: string, actorId: string): Promise<void> {
+  const { error } = await createAdminClient().rpc('reconcile_installation_pay', {
+    p_order: orderId,
+    p_actor: actorId,
+  })
+  if (error) throw new Error(`Calcul de la prime d’installation impossible : ${error.message}`)
 }
 
 /** Same, but reports failure — for the explicit "recalculate" button. */
@@ -549,6 +567,7 @@ export async function periodCsv(month: Month): Promise<string> {
     'Conseiller',
     'Téléphone',
     'Primes de vente',
+    'Installations',
     'Bonus de recrutement',
     'Challenges',
     'Ajustements',
@@ -563,6 +582,7 @@ export async function periodCsv(month: Month): Promise<string> {
       row.advisorName,
       row.telephone,
       money(row.byKind.vente),
+      money(row.byKind.installation),
       money(row.byKind.recrutement),
       money(row.byKind.challenge),
       money(row.byKind.ajustement),

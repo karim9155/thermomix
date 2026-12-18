@@ -22,6 +22,7 @@ type ClientRow = {
   nom: string
   telephone: string
   email: string | null
+  cin_mf: string | null
   adresse: string
   ville: string
   gouvernorat: string
@@ -34,7 +35,7 @@ type ClientRow = {
 }
 
 const CLIENT_SELECT = `
-  id, advisor_id, prenom, nom, telephone, email, adresse, ville, gouvernorat,
+  id, advisor_id, prenom, nom, telephone, email, cin_mf, adresse, ville, gouvernorat,
   annee_naissance, sexe, notes, user_id, created_at,
   advisor:advisors!clients_advisor_id_fkey ( prenom, nom )
 `
@@ -114,6 +115,7 @@ export async function listClients(options: { advisorId?: string } = {}): Promise
 
 export type ClientDetail = ClientListItem & {
   adresse: string
+  cinMf: string | null
   notes: string | null
   hasAccount: boolean
   birthYear: number | null
@@ -143,6 +145,7 @@ export async function getClient(
   return {
     ...mapRow(row, invoiced),
     adresse: row.adresse,
+    cinMf: row.cin_mf,
     notes: row.notes,
     hasAccount: row.user_id !== null,
     birthYear: row.annee_naissance,
@@ -156,6 +159,7 @@ function toColumns(values: ClientFormValues) {
     telephone: values.telephone,
     telephone_key: telephoneKey(values.telephone),
     email: values.email ? values.email.toLowerCase() : null,
+    cin_mf: values.cinMf || null,
     adresse: values.adresse,
     ville: values.ville,
     gouvernorat: values.gouvernorat,
