@@ -1,8 +1,11 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, CheckCircle2, Download, Mail, Phone, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, FileSignature, Mail, Phone, ShoppingBag } from 'lucide-react'
 import { getShopClient } from '@/lib/admin/clients'
+import { listAdvisors } from '@/lib/conseiller/network'
+import { SEXE_LABELS } from '@/lib/conseiller/format'
 import { DeliveryStatusBadge, PaymentStatusBadge } from '@/components/admin/badges'
+import { ClientAdvisorControl } from '@/components/admin/client-advisor-control'
 import { formatPrice } from '@/lib/product-format'
 
 export const metadata = { title: 'Client' }
@@ -21,14 +24,27 @@ export default async function ClientDetailPage({
   searchParams: Promise<{ vente?: string }>
 }) {
   const [{ id }, { vente }] = await Promise.all([params, searchParams])
-  const client = await getShopClient(decodeURIComponent(id))
+  const [client, advisors] = await Promise.all([getShopClient(decodeURIComponent(id)), listAdvisors()])
 
   if (!client) notFound()
   if ('redirectTo' in client) {
     redirect(`/admin-r/clientele/${client.redirectTo}${vente ? `?vente=${encodeURIComponent(vente)}` : ''}`)
   }
 
-  const { stats } = client
+  const { stats, advisorRecord, attribution } = client
+  const advisorChoices = advisors.map((advisor) => ({
+    id: advisor.id,
+    name: `${advisor.prenom} ${advisor.nom}`,
+    suspended: advisor.status === 'suspendu',
+  }))
+  // Where the advisor link comes from, in words.
+  const advisorOrigin = advisorRecord
+    ? `Client enregistré par son conseiller le ${dateFormatter.format(new Date(advisorRecord.createdAt))}`
+    : attribution
+      ? attribution.source === 'lien'
+        ? `Arrivé par le lien ou le code du conseiller le ${dateFormatter.format(new Date(attribution.since))}`
+        : `Attribué par l'administration le ${dateFormatter.format(new Date(attribution.since))}`
+      : null
   // Only announce a sale that really is this client's.
   const newSale = vente ? client.orders.find((order) => order.reference === vente) : undefined
 
@@ -56,8 +72,14 @@ export default async function ClientDetailPage({
           {client.hasAccount ? (
             <span className="admin-badge badge-green order-source-tag">Compte client</span>
           ) : null}
+          {client.isProspect ? (
+            <span className="admin-badge badge-gray order-source-tag">Prospect</span>
+          ) : null}
         </h1>
         <div className="client-heading-actions">
+          <Link href={`/admin-r/devis/nouveau?client=${client.id}`} className="outline-button">
+            <FileSignature size={16} /> Nouveau devis
+          </Link>
           <Link
             href={`/admin-r/clientele/nouvelle-vente?client=${client.id}`}
             className="primary-button"
@@ -183,7 +205,26 @@ export default async function ClientDetailPage({
           </section>
         </div>
 
-        <aside className="admin-card admin-detail-side">
+        <aside className="admin-detail-side">
+          <section className="admin-card">
+            <h2>Conseiller</h2>
+            {client.advisor ? (
+              <>
+                <p className="client-advisor-name">{client.advisor.name}</p>
+                {advisorOrigin ? <p className="admin-muted advisor-help">{advisorOrigin}</p> : null}
+                <ClientAdvisorControl
+                  clientId={client.id}
+                  clientName={client.name}
+                  currentAdvisorId={client.advisor.id}
+                  advisors={advisorChoices}
+                />
+              </>
+            ) : (
+              <p className="admin-muted">Client d&apos;InoCasa — aucun conseiller.</p>
+            )}
+          </section>
+
+          <section className="admin-card">
           <h2>Coordonnées</h2>
           <dl className="admin-def-list">
             <div>
@@ -215,6 +256,29 @@ export default async function ClientDetailPage({
               <dd>{client.adresse || '—'}</dd>
             </div>
             <div>
+              <dt>CIN / MF</dt>
+              <dd>{client.cinMf || '—'}</dd>
+            </div>
+            {advisorRecord && (advisorRecord.age || advisorRecord.sexe) ? (
+              <div>
+                <dt>Profil</dt>
+                <dd>
+                  {[
+                    advisorRecord.age ? `${advisorRecord.age} ans` : null,
+                    advisorRecord.sexe ? SEXE_LABELS[advisorRecord.sexe] : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </dd>
+              </div>
+            ) : null}
+            {advisorRecord?.notes ? (
+              <div>
+                <dt>Notes du conseiller</dt>
+                <dd className="client-notes">{advisorRecord.notes}</dd>
+              </div>
+            ) : null}
+            <div>
               <dt>Première commande</dt>
               <dd>{client.firstOrderAt ? dateFormatter.format(new Date(client.firstOrderAt)) : '—'}</dd>
             </div>
@@ -235,6 +299,7 @@ export default async function ClientDetailPage({
               </a>
             ) : null}
           </div>
+          </section>
         </aside>
       </div>
     </div>

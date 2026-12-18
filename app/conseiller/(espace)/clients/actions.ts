@@ -14,6 +14,7 @@ function readClientForm(formData: FormData) {
     nom: formData.get('nom'),
     telephone: formData.get('telephone'),
     email: formData.get('email') ?? '',
+    cinMf: formData.get('cinMf') ?? '',
     adresse: formData.get('adresse') ?? '',
     ville: formData.get('ville') ?? '',
     gouvernorat: formData.get('gouvernorat'),

@@ -44,6 +44,9 @@ export type CustomerOrderDetail = CustomerOrderListItem & {
   totalTVA: number
   timbreFiscal: number
   deliveryFee: number
+  /** Discount TTC already taken off totalTTC. */
+  discountTTC: number
+  promoCode: string | null
   // Storage path of the admin-uploaded invoice PDF, null until the admin
   // uploads one — see app/compte/commandes/[reference]/facture/route.tsx.
   invoicePath: string | null
@@ -90,7 +93,7 @@ export async function getCustomerOrder(
     .from('orders')
     .select(
       `${LIST_SELECT}, payment_method, nom, prenom, telephone, email, adresse, ville,
-       gouvernorat, delivery_method, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, invoice_path,
+       gouvernorat, delivery_method, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, discount_ttc, promo_code, invoice_path,
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )
     .eq('reference', reference)
@@ -123,6 +126,8 @@ export async function getCustomerOrder(
     totalTVA: Number(row.total_tva),
     timbreFiscal: Number(row.timbre_fiscal),
     deliveryFee: Number(row.delivery_fee ?? 0),
+    discountTTC: Number(row.discount_ttc ?? 0),
+    promoCode: row.promo_code ?? null,
     invoicePath: row.invoice_path ?? null,
     items: (row.order_items ?? []).map((item: any) => ({
       sku: item.sku,

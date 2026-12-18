@@ -6,6 +6,7 @@ import { logActivity, type ActorRole } from '@/lib/conseiller/activity'
 import { getClient } from '@/lib/conseiller/clients'
 import { reconcileSaleCommission } from '@/lib/conseiller/remuneration'
 import { assertWorkshopOwner } from '@/lib/conseiller/workshops'
+import { releaseOrderUnits } from '@/lib/admin/units'
 import {
   BOUTIQUE_ADDRESS,
   TIMBRE_FISCAL,
@@ -400,6 +401,7 @@ export async function saveDraft(
     prenom: client.prenom,
     telephone: client.telephone,
     email: client.email,
+    cin_mf: client.cinMf,
     ...address,
     delivery_method: values.deliveryMethod,
     workshop_id: values.workshopId || null,
@@ -951,6 +953,9 @@ export async function cancelSale(reference: string, reason: string, actor: Actor
     entityId: reference,
     details: { motif: reason, statutPrecedent: sale.sale_status },
   })
+
+  // Its machines go back on the shelf, with their serials.
+  await releaseOrderUnits(sale.id)
 
   // A cancelled sale earns nothing: any commission it had is clawed back.
   await reconcileSaleCommission(sale.id, actor.id)

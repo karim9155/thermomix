@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import { getProductAdminBySku } from '@/lib/admin/products'
 import { ProductForm } from '@/components/admin/product-form'
 import type { ProductFormValues } from '@/lib/admin/product-schema'
+import { listUnits } from '@/lib/admin/units'
+import { ProductUnitsManager } from '@/components/admin/product-units-manager'
 
 export async function generateMetadata({ params }: { params: Promise<{ sku: string }> }) {
   const { sku } = await params
@@ -15,11 +17,14 @@ export default async function EditProductPage({ params }: { params: Promise<{ sk
   if (!product) {
     notFound()
   }
+  // The machines, by serial number, of a product stocked that way.
+  const units = product.trackSerials ? await listUnits(product.sku) : []
 
   const initialValues: ProductFormValues = {
     sku: product.sku,
     slug: product.slug,
     name: product.name,
+    invoiceName: product.invoiceName,
     category: product.category,
     priceHT: product.priceHT,
     tva: product.tva,
@@ -32,6 +37,8 @@ export default async function EditProductPage({ params }: { params: Promise<{ sk
     sourceUrl: product.sourceUrl,
     stockQuantity: product.stockQuantity,
     isFeatured: product.isFeatured,
+    trackSerials: product.trackSerials,
+    warrantyMonths: product.warrantyMonths,
     sortOrder: product.sortOrder,
   }
 
@@ -39,11 +46,15 @@ export default async function EditProductPage({ params }: { params: Promise<{ sk
     <div className="admin-page">
       <h1>{product.name}</h1>
       <ProductForm
+        // Remounted when the serial count moves, so the read-only stock field
+        // shows the new count instead of the one the form was opened with.
+        key={product.trackSerials ? `stock-${product.stockQuantity}` : product.sku}
         mode="edit"
         initialValues={initialValues}
         productId={product.id}
         images={product.images}
       />
+      {product.trackSerials ? <ProductUnitsManager sku={product.sku} units={units} /> : null}
     </div>
   )
 }

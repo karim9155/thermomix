@@ -33,6 +33,8 @@ export type Product = {
   stockQuantity: number
   isFeatured: boolean
   sortOrder: number
+  /** Warranty from the sale date, shown on the product sheet (CGV art. 11). */
+  warrantyMonths: number
 }
 
 // Fiscal stamp duty charged on cash-on-delivery orders, in TND. It is a
@@ -93,10 +95,16 @@ export function isPlaceholderImage(src: string): boolean {
   return src === PLACEHOLDER_IMAGE
 }
 
+/**
+ * "5 799 TND" for a round amount, as TTC prices are; with its millimes
+ * ("405,200 TND") once a discount has made it uneven, so a total is never
+ * shown rounded to a dinar it isn't.
+ */
 export function formatPrice(price: number): string {
-  return `${Math.round(price)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} TND`
+  const millimes = Math.round(price * 1000)
+  const [whole, decimals] = (Math.abs(millimes) / 1000).toFixed(3).split('.')
+  const spaced = `${millimes < 0 ? '-' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
+  return millimes % 1000 === 0 ? `${spaced} TND` : `${spaced},${decimals} TND`
 }
 
 /**

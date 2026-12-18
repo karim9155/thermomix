@@ -2215,6 +2215,114 @@ footer {
 .client-stat-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* Serial numbers (product page and order page). */
+.units-stat-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 24px;
+}
+.units-add-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.units-add-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.units-add-form .wide {
+  grid-column: 1 / -1;
+}
+.units-add-form textarea,
+.units-add-form input {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+}
+.units-add-form textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.units-add-form small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.units-result {
+  background: #eef7f1;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 4px;
+}
+.units-result p {
+  margin: 0;
+}
+.units-filter-row {
+  margin-top: 8px;
+}
+.units-serial {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.3px;
+}
+.units-delete {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.units-delete:hover {
+  color: #c0392b;
+  background: #fbe4e2;
+}
+/* Shop sale form: one serial picker per machine, under the line. */
+.advisor-lines li > .sale-serials {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sale-serials select {
+  flex: 1 1 200px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--white);
+}
+.order-serial-line {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.order-serial-line:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.order-serial-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.order-serial-row select {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 13px;
+  background: var(--white);
+}
 .client-order-items {
   list-style: none;
   margin: 0;
@@ -2226,6 +2334,17 @@ footer {
   display: grid;
   gap: 10px;
   margin-top: 24px;
+}
+.client-advisor-name {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.client-advisor-name + .advisor-help {
+  margin-bottom: 16px;
+}
+.client-notes {
+  white-space: pre-line;
 }
 /* Admin sale form (/admin-r/clientele/nouvelle-vente): a checkbox and its
    text on one line, inside a .form-grid cell. */
@@ -2403,6 +2522,22 @@ footer {
 .admin-search-standalone {
   margin-bottom: 20px;
   max-width: 340px;
+}
+/* Clients list: advisor and client/prospect filters beside the search. */
+.client-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.client-filters select {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--white);
 }
 
 .admin-payment-cell {
@@ -4561,6 +4696,9 @@ li.ranking-me {
   .cart-layout:has(.checkout-submit) .summary {
     grid-row: auto;
     order: 1;
+    /* One column: a sticky summary would slide over the confirm button
+       right below it. */
+    position: static;
   }
   .store-page {
     padding: 72px 6vw 80px;
@@ -4990,6 +5128,13 @@ li.ranking-me {
     width: 100%;
     min-width: 0;
   }
+  .client-filters {
+    margin-left: 0;
+  }
+  .client-filters select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
   .admin-page h1 {
     font-size: 26px;
   }
@@ -5202,3 +5347,135 @@ li.ranking-me {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- Generated invoice (order page) ---------- */
+.invoice-generator { display: grid; gap: 10px; margin-bottom: 14px; }
+.invoice-issued { display: grid; gap: 2px; margin: 0; }
+.invoice-issued strong { font-size: 1.05rem; }
+.invoice-issued span { color: var(--muted); font-size: 0.85rem; }
+.invoice-discount { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.invoice-discount input { width: 100%; }
+.invoice-preview { display: grid; gap: 4px; margin: 0; font-size: 0.85rem; }
+.invoice-preview > div { display: flex; justify-content: space-between; gap: 8px; }
+.invoice-preview dt { color: var(--muted); }
+.invoice-preview dd { margin: 0; font-variant-numeric: tabular-nums; }
+.invoice-preview-total { border-top: 1px solid var(--border); padding-top: 6px; font-weight: 700; }
+.invoice-preview-total dt { color: inherit; }
+.invoice-warning { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 0.82rem; }
+.invoice-upload-heading { margin: 4px 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* ---------- Devis ---------- */
+.devis-phone { display: block; font-size: 0.8rem; }
+.devis-order-link { display: block; margin-top: 4px; font-size: 0.8rem; }
+.devis-totals { max-width: 360px; margin: 14px 0 0 auto; }
+.devis-words { text-align: right; margin: 8px 0 0; font-style: italic; }
+.sale-devis-note { margin: 0; padding: 10px 14px; border-radius: 10px; background: #e8f5ee; color: #1f5f3f; font-size: 0.9rem; }
+.sale-devis-note.expired { background: #fff7e6; color: #8a5a00; }
+
+/* ---------- Promo code (checkout) ---------- */
+.promo-code-label { font-weight: 600; font-size: 0.9rem; }
+.promo-code-applied { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.promo-code-remove { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px; padding: 3px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.promo-code-remove:hover { background: rgba(0, 0, 0, 0.06); }
+.summary .summary-discount strong { color: var(--brand-green, #00a758); }
+.promo-row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Installation (step 7) */
+.installation-control { display: grid; gap: 12px; margin-bottom: 8px; }
+.installation-control label { display: grid; gap: 6px; font-size: 13px; }
+.installation-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.installation-control select,
+.installation-control input {
+  width: 100%;
+  border: 1px solid #d7dcda;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--white);
+}
+
+/* Précommande payments (step 8) */
+.order-payments { display: grid; gap: 12px; margin-bottom: 8px; }
+.order-payments-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.order-payments-list li { border: 1px solid #e3e8e5; border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
+.order-payments-list li.cancelled { opacity: 0.6; }
+.order-payments-list li.cancelled strong { text-decoration: line-through; }
+.order-payments-ref { color: var(--muted); }
+.order-payments-cancelled { display: block; color: #b42318; font-size: 12px; }
+.order-payments-actions { display: flex; gap: 12px; align-items: center; font-size: 12px; }
+.order-payments-actions a { display: inline-flex; gap: 4px; align-items: center; }
+.order-payments-form { display: grid; gap: 10px; border-top: 1px solid #e3e8e5; padding-top: 12px; }
+.order-payments-form h3 { margin: 0; font-size: 14px; }
+.order-payments-form label { display: grid; gap: 6px; font-size: 13px; }
+.order-payments-form select,
+.order-payments-form input {
+  width: 100%;
+  border: 1px solid #d7dcda;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--white);
+}
+.order-payments .link-button { background: none; border: 0; padding: 0; color: var(--brand-green, #00a758); font: inherit; font-size: 12px; cursor: pointer; justify-self: start; text-decoration: underline; }
+.order-payments-done { margin: 0; padding: 8px 10px; border-radius: 8px; background: #e9f7ef; color: #146c43; font-size: 13px; }
+.shop-sale-check.hidden { display: none; }
+.compte-payments ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.compte-payments li { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.compte-payments a { color: var(--brand-green, #00a758); text-decoration: underline; }
+.compte-payments .compte-muted { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+/* Vente par facilité (step 9) */
+.facilite-schedule { display: grid; gap: 12px; border-top: 1px solid #e3e8e5; padding-top: 14px; }
+.facilite-schedule h3 { margin: 0; font-size: 14px; }
+.facilite-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.facilite-schedule input,
+.facilite-schedule select { width: 100%; }
+.facilite-table input { width: 100%; border: 1px solid #d7dcda; border-radius: 6px; padding: 6px 8px; font: inherit; }
+.facilite-schedule .link-button { background: none; border: 0; padding: 0; color: var(--brand-green, #00a758); font: inherit; font-size: 13px; cursor: pointer; justify-self: start; display: inline-flex; gap: 4px; align-items: center; }
+.facilite-check { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 13px; }
+.facilite-check.ok { background: #e9f7ef; color: #146c43; }
+.order-effects { display: grid; gap: 10px; margin-bottom: 8px; }
+.effect-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.effect-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.effect-a_echoir { background: #eef1f0; color: #4b5552; }
+.effect-echu { background: #fff1e0; color: #9a5b00; }
+.effect-impaye { background: #fdecea; color: #b42318; }
+.effect-encaisse { background: #e9f7ef; color: #146c43; }
+.effect-row-echu, .effect-row-impaye { border-color: #f3c9a8 !important; }
+.order-effects .link-button { background: none; border: 0; padding: 0; color: var(--brand-green, #00a758); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.compte-effects-title { font-size: 13px; margin: 12px 0 6px; }
+.compte-effects { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.compte-effects li { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Warranty (step 10) */
+.warranty-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.warranty-active { background: #e9f7ef; color: #146c43; }
+.warranty-bientot { background: #fff1e0; color: #9a5b00; }
+.warranty-expiree { background: #eef1f0; color: #4b5552; }
+.warranty-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.warranty-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.detail-warranty { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--brand-green, #00a758); }
+
+/* Réclamations (step 11) */
+.complaint-badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; align-self: center; }
+.complaint-nouvelle { background: #e8f0fe; color: #1a56c4; }
+.complaint-en_cours { background: #fff1e0; color: #9a5b00; }
+.complaint-resolue { background: #e9f7ef; color: #146c43; }
+.complaint-rejetee { background: #eef1f0; color: #4b5552; }
+.complaint-form textarea,
+.complaint-reply textarea { width: 100%; border: 1px solid #d7dcda; border-radius: 8px; padding: 10px 12px; font: inherit; resize: vertical; }
+.complaint-thread { display: grid; gap: 14px; }
+.complaint-thread ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.complaint-message { border: 1px solid #e3e8e5; border-radius: 10px; padding: 10px 14px; background: #fff; max-width: 85%; }
+.complaint-message.mine { justify-self: end; background: #f2f8f5; border-color: #cfe6da; }
+.complaint-message.internal { background: #fff9e8; border-color: #f0dca0; border-style: dashed; }
+.complaint-message-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 6px; flex-wrap: wrap; }
+.complaint-message-head strong { color: var(--ink); }
+.complaint-message p { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.complaint-reply { display: grid; gap: 8px; }
+.complaint-reply-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.complaint-facts { margin-bottom: 16px; }
+.complaint-sent { margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: #e9f7ef; color: #146c43; font-size: 14px; }
+.compte-detail-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }

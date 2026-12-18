@@ -21,13 +21,14 @@ type ProductRow = {
   stock_quantity: number | null
   is_featured: boolean
   sort_order: number
+  warranty_months: number | null
   product_images: { url: string; alt: string | null; position: number }[] | null
 }
 
 const PRODUCT_SELECT = `
   sku, slug, name, category, price_ht, tva, price_ttc,
   short_description, description, features, included,
-  source_url, in_stock, stock_quantity, is_featured, sort_order,
+  source_url, in_stock, stock_quantity, is_featured, sort_order, warranty_months,
   product_images ( url, alt, position )
 `
 
@@ -53,6 +54,7 @@ function mapRow(row: ProductRow): Product {
     stockQuantity: row.stock_quantity ?? 0,
     isFeatured: row.is_featured,
     sortOrder: row.sort_order,
+    warrantyMonths: row.warranty_months ?? 12,
   }
 }
 

@@ -4,12 +4,20 @@ import { useMemo, useState, useTransition } from 'react'
 import { Minus, Plus, ShoppingBag } from 'lucide-react'
 import { createShopSaleAction } from '@/app/admin-r/(dashboard)/clientele/actions'
 import { formatPrice, governorates } from '@/lib/product-format'
+import {
+  FaciliteSchedule,
+  defaultFirstDue,
+  parseAmount,
+  type FaciliteDraft,
+} from '@/components/admin/facilite-schedule'
 
 export type ShopSaleProduct = {
   sku: string
   name: string
   priceTTC: number
   stockQuantity: number
+  /** Serials on the shelf when the product is stocked by serial number. */
+  serials?: { id: string; serialNumber: string }[]
 }
 
 export type ShopSaleClient = {
@@ -20,9 +28,23 @@ export type ShopSaleClient = {
   nom: string
   telephone: string
   email: string
+  cinMf: string
   adresse: string
   ville: string
   gouvernorat: string
+}
+
+/** A devis being turned into this sale. */
+export type ShopSaleDevis = {
+  id: string
+  number: string
+  /** Still valid: its prices and discount hold. */
+  valid: boolean
+  deliveryMethod: 'boutique' | 'domicile'
+  items: { sku: string; quantity: number }[]
+  discountTTC: number
+  /** Unit prices TTC from the devis, by SKU (empty once expired). */
+  prices: Record<string, number>
 }
 
 const EMPTY_CLIENT: ShopSaleClient = {
@@ -32,6 +54,7 @@ const EMPTY_CLIENT: ShopSaleClient = {
   nom: '',
   telephone: '',
   email: '',
+  cinMf: '',
   adresse: '',
   ville: '',
   gouvernorat: '',
@@ -42,29 +65,43 @@ const EMPTY_CLIENT: ShopSaleClient = {
  * back nothing but a reference, having re-priced every line from the
  * catalog and added the delivery fee and stamp by the checkout rules.
  */
+type PaymentChoice = 'comptant' | 'livraison' | 'precommande' | 'facilite'
+
 export function ShopSaleForm({
   client,
   products,
+  devis = null,
 }: {
   client: ShopSaleClient | null
   products: ShopSaleProduct[]
+  devis?: ShopSaleDevis | null
 }) {
   const [details, setDetails] = useState<ShopSaleClient>(client ?? EMPTY_CLIENT)
-  const [lines, setLines] = useState<{ sku: string; quantity: number }[]>([])
+  const [lines, setLines] = useState<{ sku: string; quantity: number }[]>(devis?.items ?? [])
+  // Serial picked for each machine of a tracked product, by SKU.
+  const [serials, setSerials] = useState<Record<string, string[]>>({})
   const [toAdd, setToAdd] = useState('')
-  const [deliveryMethod, setDeliveryMethod] = useState<'boutique' | 'domicile'>('boutique')
-  const [paymentMethod, setPaymentMethod] = useState<'comptant' | 'livraison'>('comptant')
+  const [deliveryMethod, setDeliveryMethod] = useState<'boutique' | 'domicile'>(devis?.deliveryMethod ?? 'boutique')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentChoice>('comptant')
   const [paid, setPaid] = useState(true)
-  const [delivered, setDelivered] = useState(true)
+  const [delivered, setDelivered] = useState(devis?.deliveryMethod !== 'domicile')
   const [notes, setNotes] = useState('')
+  const [facilite, setFacilite] = useState<FaciliteDraft>(() => ({
+    downPayment: '',
+    downPaymentMethod: 'especes',
+    downPaymentReference: '',
+    count: 6,
+    firstDue: defaultFirstDue(),
+    effects: [],
+  }))
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   const productBySku = useMemo(() => new Map(products.map((p) => [p.sku, p])), [products])
-  const total = lines.reduce(
-    (sum, line) => sum + (productBySku.get(line.sku)?.priceTTC ?? 0) * line.quantity,
-    0,
-  )
+  // A valid devis holds its own prices; anything else is at catalogue price.
+  const priceOf = (sku: string) => devis?.prices[sku] ?? productBySku.get(sku)?.priceTTC ?? 0
+  const discount = devis?.discountTTC ?? 0
+  const total = lines.reduce((sum, line) => sum + priceOf(line.sku) * line.quantity, 0) - discount
 
   const field = (key: keyof ShopSaleClient) => ({
     value: details[key],
@@ -96,11 +133,27 @@ export function ShopSaleForm({
     setDeliveryMethod(value)
     if (value === 'domicile') setDelivered(false)
     if (value === 'boutique' && paymentMethod === 'livraison') setPaymentMethod('comptant')
+    // Facilité is showroom only.
+    if (value === 'domicile' && paymentMethod === 'facilite') setPaymentMethod('comptant')
   }
-  function changePayment(value: 'comptant' | 'livraison') {
+  function changePayment(value: PaymentChoice) {
     setPaymentMethod(value)
     if (value === 'livraison') setPaid(false)
+    // Paid by transfers later, handed over once paid in full.
+    if (value === 'precommande') {
+      setPaid(false)
+      setDelivered(false)
+    }
+    // Facilité: the client leaves with the goods and pays by the effects.
+    if (value === 'facilite') {
+      setPaid(false)
+      setDelivered(true)
+    }
   }
+  const isPrecommande = paymentMethod === 'precommande'
+  const isFacilite = paymentMethod === 'facilite'
+  // What the client owes on a showroom sale: products plus the stamp.
+  const amountDue = Math.round((total + 1) * 1000) / 1000
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -113,15 +166,36 @@ export function ShopSaleForm({
         nom: details.nom,
         telephone: details.telephone,
         email: details.email,
+        cinMf: details.cinMf,
         adresse: details.adresse,
         ville: details.ville,
         gouvernorat: details.gouvernorat,
         deliveryMethod,
         paymentMethod,
-        paid,
-        delivered,
+        paid: isPrecommande || isFacilite ? false : paid,
+        delivered: isFacilite ? true : isPrecommande ? false : delivered,
+        ...(isFacilite
+          ? {
+              facilite: {
+                downPayment: parseAmount(facilite.downPayment),
+                downPaymentMethod: facilite.downPaymentMethod,
+                downPaymentReference: facilite.downPaymentReference,
+                effects: facilite.effects.map((effect) => ({
+                  effectNumber: effect.effectNumber,
+                  amount: parseAmount(effect.amount),
+                  dueDate: effect.dueDate,
+                })),
+              },
+            }
+          : {}),
         notes,
         items: lines,
+        devisId: devis?.id ?? '',
+        unitIds: lines.flatMap((line) =>
+          !isPrecommande && productBySku.get(line.sku)?.serials
+            ? (serials[line.sku] ?? []).slice(0, line.quantity).filter(Boolean)
+            : [],
+        ),
       })
       if (result?.error) setError(result.error)
     })
@@ -130,6 +204,13 @@ export function ShopSaleForm({
   return (
     <form className="admin-detail-grid" onSubmit={submit}>
       <div className="admin-detail-main">
+        {devis ? (
+          <p className={devis.valid ? 'sale-devis-note' : 'sale-devis-note expired'}>
+            {devis.valid
+              ? `Vente du devis N° ${devis.number} : ses prix${devis.discountTTC > 0 ? ' et sa remise' : ''} sont repris.`
+              : `Le devis N° ${devis.number} a expiré : prix actuels du catalogue, sans remise.`}
+          </p>
+        ) : null}
         <section className="admin-card">
           <h2>Client</h2>
           <div className="form-grid">
@@ -148,6 +229,14 @@ export function ShopSaleForm({
             <label>
               Email (facultatif)
               <input type="email" {...field('email')} />
+            </label>
+            <label>
+              CIN ou MF (facultatif)
+              <input
+                placeholder="CIN (8 chiffres) ou matricule fiscal"
+                maxLength={20}
+                {...field('cinMf')}
+              />
             </label>
             {/* An in-store sale records the shop as its address, like a
                 pickup at checkout, so the client's own is only asked for
@@ -189,7 +278,7 @@ export function ShopSaleForm({
             <select value={toAdd} onChange={(event) => setToAdd(event.target.value)}>
               <option value="">Ajouter un produit…</option>
               {products.map((product) => (
-                <option key={product.sku} value={product.sku} disabled={product.stockQuantity === 0}>
+                <option key={product.sku} value={product.sku} disabled={product.stockQuantity === 0 && !isPrecommande}>
                   {product.name} — {formatPrice(product.priceTTC)}
                   {product.stockQuantity === 0 ? ' (rupture)' : ` (stock : ${product.stockQuantity})`}
                 </option>
@@ -211,7 +300,7 @@ export function ShopSaleForm({
                     <div>
                       <strong>{product?.name ?? line.sku}</strong>
                       <span className="admin-muted">
-                        {product ? formatPrice(product.priceTTC) : '—'}
+                        {product ? formatPrice(priceOf(line.sku)) : '—'}
                         {product && line.quantity > product.stockQuantity
                           ? ` · stock : ${product.stockQuantity}`
                           : ''}
@@ -226,7 +315,42 @@ export function ShopSaleForm({
                         <Plus size={14} />
                       </button>
                     </div>
-                    <strong>{product ? formatPrice(product.priceTTC * line.quantity) : '—'}</strong>
+                    <strong>{product ? formatPrice(priceOf(line.sku) * line.quantity) : '—'}</strong>
+                    {product?.serials && !isPrecommande ? (
+                      <div className="sale-serials">
+                        {Array.from({ length: line.quantity }, (_, index) => {
+                          const picked = serials[line.sku] ?? []
+                          // A serial chosen for one machine isn't offered for another.
+                          const taken = new Set(picked.filter((id, i) => i !== index && id))
+                          return (
+                            <select
+                              key={index}
+                              aria-label={`Numéro de série ${index + 1}`}
+                              required={delivered}
+                              value={picked[index] ?? ''}
+                              onChange={(event) =>
+                                setSerials((current) => {
+                                  const next = [...(current[line.sku] ?? [])]
+                                  next[index] = event.target.value
+                                  return { ...current, [line.sku]: next }
+                                })
+                              }
+                            >
+                              <option value="">
+                                {delivered ? 'N° de série…' : 'N° de série (ou plus tard)…'}
+                              </option>
+                              {product.serials!
+                                .filter((unit) => !taken.has(unit.id))
+                                .map((unit) => (
+                                  <option key={unit.id} value={unit.id}>
+                                    {unit.serialNumber}
+                                  </option>
+                                ))}
+                            </select>
+                          )
+                        })}
+                      </div>
+                    ) : null}
                   </li>
                 )
               })}
@@ -251,17 +375,29 @@ export function ShopSaleForm({
               Mode de paiement
               <select
                 value={paymentMethod}
-                onChange={(event) => changePayment(event.target.value as 'comptant' | 'livraison')}
+                onChange={(event) => changePayment(event.target.value as PaymentChoice)}
               >
                 <option value="comptant">Comptant</option>
                 {deliveryMethod === 'domicile' ? <option value="livraison">À la livraison</option> : null}
+                <option value="precommande">Précommande (virements)</option>
+                {deliveryMethod === 'boutique' ? <option value="facilite">Facilité (effets, showroom)</option> : null}
               </select>
             </label>
-            <label className="shop-sale-check">
+            {isFacilite ? (
+              <FaciliteSchedule due={amountDue} value={facilite} onChange={setFacilite} />
+            ) : null}
+            {isPrecommande ? (
+              <p className="admin-muted advisor-help wide">
+                Le client paie par versements, enregistrés sur la commande avec un reçu pour chacun. La
+                facture et la marchandise se remettent une fois tout payé ; les numéros de série se
+                choisissent à ce moment-là.
+              </p>
+            ) : null}
+            <label className={isPrecommande || isFacilite ? 'shop-sale-check hidden' : 'shop-sale-check'}>
               <input type="checkbox" checked={paid} onChange={(event) => setPaid(event.target.checked)} />
               Payée
             </label>
-            <label className="shop-sale-check">
+            <label className={isPrecommande || isFacilite ? 'shop-sale-check hidden' : 'shop-sale-check'}>
               <input
                 type="checkbox"
                 checked={delivered}
@@ -281,6 +417,12 @@ export function ShopSaleForm({
         <section className="admin-card">
           <h2>Récapitulatif</h2>
           <div className="admin-totals advisor-totals-flush">
+            {discount > 0 ? (
+              <div>
+                <span>Remise du devis</span>
+                <strong>- {formatPrice(discount)}</strong>
+              </div>
+            ) : null}
             <div>
               <span>Total produits TTC</span>
               <strong>{formatPrice(total)}</strong>
@@ -290,15 +432,15 @@ export function ShopSaleForm({
             {deliveryMethod === 'domicile'
               ? 'Frais de livraison ajoutés à l’enregistrement. '
               : 'Aucun frais de livraison en boutique. '}
-            {paymentMethod === 'livraison' ? 'Timbre fiscal ajouté (paiement à la livraison). ' : ''}
-            {delivered ? 'Le stock est déduit dès maintenant.' : 'Le stock sera déduit à la livraison.'}
+            {'Timbre fiscal (1 TND) ajouté, comme sur la facture. '}
+            {delivered && !isPrecommande ? 'Le stock est déduit dès maintenant.' : 'Le stock sera déduit à la livraison.'}
           </p>
 
           {error ? <p className="field-error">{error}</p> : null}
 
           <div className="advisor-editor-actions">
             <button type="submit" className="primary-button" disabled={pending || lines.length === 0}>
-              <ShoppingBag size={15} /> {pending ? 'Enregistrement…' : 'Enregistrer la vente'}
+              <ShoppingBag size={15} /> {pending ? 'Enregistrement…' : isPrecommande ? 'Enregistrer la précommande' : isFacilite ? 'Enregistrer la vente par facilité' : 'Enregistrer la vente'}
             </button>
           </div>
         </section>

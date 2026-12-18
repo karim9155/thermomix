@@ -54,6 +54,8 @@ export const createOrderSchema = z.object({
   // Optional advisor code typed at checkout. Only a claim: the route
   // checks it against the database before anything is attributed.
   advisorCode: z.string().trim().max(40).optional(),
+  // Optional promo code. Also only a claim, checked and priced server-side.
+  promoCode: z.string().trim().max(40).optional(),
 })
 
 export type CreateOrderPayload = z.infer<typeof createOrderSchema>

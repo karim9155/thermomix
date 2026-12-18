@@ -154,6 +154,22 @@ export const cinField = z
   .trim()
   .regex(/^[0-9]{8}$/, 'Le numéro de CIN doit comporter exactement 8 chiffres.')
 
+/**
+ * A client's CIN (8 digits) or matricule fiscal, as printed on invoices
+ * (migration 0022). Optional: '' means not given. Upper-cased so
+ * '1922072d/b/m/000' and '1922072D/B/M/000' are the same MF.
+ */
+export const cinMfField = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase().replace(/\s+/g, ' '))
+  .refine((value) => value === '' || /^[0-9A-Z/. -]{7,20}$/.test(value), {
+    message: 'CIN (8 chiffres) ou matricule fiscal invalide.',
+  })
+  .refine((value) => !/^[0-9]+$/.test(value) || value.length === 8, {
+    message: 'Le numéro de CIN doit comporter exactement 8 chiffres.',
+  })
+
 /** Admin: create an advisor directly (A1). No sponsor = founding advisor. */
 export const createAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
@@ -242,6 +258,7 @@ export const clientSchema = z.object({
   nom: nameField('Nom'),
   telephone: phoneField,
   email: z.email("L'adresse email n'est pas valide.").optional().or(z.literal('')),
+  cinMf: cinMfField,
   adresse: z.string().trim().max(200, 'Adresse trop longue.'),
   ville: z.string().trim().max(80, 'Ville trop longue.'),
   gouvernorat: regionField,
@@ -437,7 +454,7 @@ export type SaleDetail = SaleListItem & {
 
 // ---------- REMUNERATION ----------
 
-export type CommissionKind = 'vente' | 'recrutement' | 'challenge' | 'ajustement' | 'report'
+export type CommissionKind = 'vente' | 'recrutement' | 'challenge' | 'ajustement' | 'report' | 'installation'
 
 export const COMMISSION_KIND_LABELS: Record<CommissionKind, string> = {
   vente: 'Prime de vente',
@@ -445,6 +462,7 @@ export const COMMISSION_KIND_LABELS: Record<CommissionKind, string> = {
   challenge: 'Challenge',
   ajustement: 'Ajustement',
   report: 'Report',
+  installation: 'Installation',
 }
 
 export const PAYOUT_METHODS = ['virement', 'especes', 'cheque'] as const

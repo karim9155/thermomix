@@ -3,6 +3,7 @@ import {
   Contact,
   FileText,
   LayoutDashboard,
+  MessageSquareWarning,
   Link2,
   Network,
   NotebookPen,
@@ -29,6 +30,7 @@ const SECTIONS: ConsoleNavSection[] = [
     items: [
       { href: '/conseiller/ventes', label: 'Ventes', icon: <FileText {...ICON} /> },
       { href: '/conseiller/clients', label: 'Clients', icon: <Contact {...ICON} /> },
+      { href: '/conseiller/reclamations', label: 'Réclamations', icon: <MessageSquareWarning {...ICON} /> },
       { href: '/conseiller/ateliers', label: 'Ateliers', icon: <Presentation {...ICON} /> },
       { href: '/conseiller/parrainage', label: 'Parrainage', icon: <Link2 {...ICON} /> },
     ],

@@ -32,6 +32,7 @@ export type AdminProductDetail = {
   sku: string
   slug: string
   name: string
+  invoiceName: string
   category: ProductCategory
   priceHT: number
   tva: number
@@ -45,6 +46,8 @@ export type AdminProductDetail = {
   stockQuantity: number
   isFeatured: boolean
   isArchived: boolean
+  trackSerials: boolean
+  warrantyMonths: number
   sortOrder: number
   images: AdminProductImage[]
 }
@@ -95,8 +98,8 @@ export async function getProductAdminBySku(sku: string): Promise<AdminProductDet
   const { data, error } = await supabase
     .from('products')
     .select(
-      `id, sku, slug, name, category, price_ht, tva, price_ttc, short_description, description,
-       features, included, source_url, in_stock, stock_quantity, is_featured, is_archived, sort_order,
+      `id, sku, slug, name, invoice_name, category, price_ht, tva, price_ttc, short_description, description,
+       features, included, source_url, in_stock, stock_quantity, is_featured, is_archived, sort_order, track_serials, warranty_months,
        product_images ( id, url, alt, position )`,
     )
     .eq('sku', sku)
@@ -116,6 +119,7 @@ export async function getProductAdminBySku(sku: string): Promise<AdminProductDet
     sku: data.sku,
     slug: data.slug,
     name: data.name,
+    invoiceName: data.invoice_name ?? '',
     category: data.category,
     priceHT: Number(data.price_ht),
     tva: Number(data.tva),
@@ -129,6 +133,8 @@ export async function getProductAdminBySku(sku: string): Promise<AdminProductDet
     stockQuantity: data.stock_quantity ?? 0,
     isFeatured: data.is_featured,
     isArchived: data.is_archived,
+    trackSerials: data.track_serials ?? false,
+    warrantyMonths: data.warranty_months ?? 12,
     sortOrder: data.sort_order,
     images,
   }
@@ -139,6 +145,7 @@ function toRow(values: ProductFormValues) {
     sku: values.sku,
     slug: values.slug,
     name: values.name,
+    invoice_name: values.invoiceName || null,
     category: values.category,
     price_ht: values.priceHT,
     tva: values.tva,
@@ -152,6 +159,8 @@ function toRow(values: ProductFormValues) {
     // is deliberately not written here — writing both invites drift.
     stock_quantity: values.stockQuantity,
     is_featured: values.isFeatured,
+    track_serials: values.trackSerials,
+    warranty_months: values.warrantyMonths,
     sort_order: values.sortOrder,
   }
 }

@@ -100,6 +100,9 @@ export default async function ComptePage({
         >
           Profil
         </Link>
+        <Link href="/compte/reclamations" className="compte-tab">
+          Réclamations
+        </Link>
       </nav>
 
       {tab === 'profil' ? (

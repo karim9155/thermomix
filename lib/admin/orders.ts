@@ -9,6 +9,7 @@ import type {
 import { DELIVERY_STATUSES, ESTIMATED_DELIVERY_EVENT, PAYMENT_EVENT } from '@/lib/admin/order-format'
 import { reconcileSaleCommission } from '@/lib/conseiller/remuneration'
 import { fetchAll } from '@/lib/supabase/fetch-all'
+import { missingSerials, releaseOrderUnits } from '@/lib/admin/units'
 
 const INVOICE_BUCKET = 'order-invoices'
 
@@ -56,6 +57,7 @@ export type AdminOrderHistoryEntry = {
 }
 
 export type AdminOrderDetail = AdminOrderListItem & {
+  id: string
   /** The customer account that placed it; null for guest and advisor orders. */
   userId: string | null
   email: string | null
@@ -67,6 +69,12 @@ export type AdminOrderDetail = AdminOrderListItem & {
   totalTVA: number
   timbreFiscal: number
   deliveryFee: number
+  /** Discount TTC already taken off totalTTC (from a devis or promo code). */
+  discountTTC: number
+  /** The promo code typed at checkout, if any. */
+  promoCode: string | null
+  /** Who installed it (always an advisor), and what it pays them. */
+  installation: { installerId: string; installerName: string; fee: number; installedOn: string } | null
   // Storage path of the admin-uploaded invoice PDF, null until one is
   // uploaded. See INVOICE_BUCKET and uploadOrderInvoice() below.
   invoicePath: string | null
@@ -139,7 +147,8 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, invoice_path,
+      `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, discount_ttc, promo_code, invoice_path,
+       installer_id, installation_fee, installed_on, installer:advisors!orders_installer_id_fkey ( prenom, nom ),
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )
     .eq('reference', reference)
@@ -173,6 +182,7 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
 
   return {
     ...mapListRow(order),
+    id: order.id,
     userId: order.user_id ?? null,
     email: order.email,
     adresse: order.adresse,
@@ -183,6 +193,16 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
     totalTVA: Number(order.total_tva),
     timbreFiscal: Number(order.timbre_fiscal),
     deliveryFee: Number(order.delivery_fee ?? 0),
+    discountTTC: Number(order.discount_ttc ?? 0),
+    promoCode: order.promo_code ?? null,
+    installation: order.installer_id
+      ? {
+          installerId: order.installer_id,
+          installerName: order.installer ? `${(order.installer as any).prenom} ${(order.installer as any).nom}` : '—',
+          fee: Number(order.installation_fee),
+          installedOn: order.installed_on,
+        }
+      : null,
     invoicePath: order.invoice_path ?? null,
     items: (order.order_items ?? []).map((item: any) => ({
       sku: item.sku,
@@ -210,7 +230,7 @@ export async function updateDeliveryStatus(
 
   const { data: order, error: fetchError } = await supabase
     .from('orders')
-    .select('id, delivery_status, status, source, invoiced_at, advisor_id, sale_status')
+    .select('id, delivery_status, status, source, invoiced_at, advisor_id, sale_status, payment_method')
     .eq('reference', reference)
     .maybeSingle()
 
@@ -236,6 +256,24 @@ export async function updateDeliveryStatus(
   // that no longer exists.
   if (isAdvisorSale && order.sale_status === 'annule') {
     throw new Error('Cette vente est annulée : sa livraison ne peut plus être modifiée.')
+  }
+
+  // A précommande leaves only once it is fully paid.
+  if (
+    order.payment_method === 'precommande' &&
+    order.status !== 'payee' &&
+    (newStatus === 'en_cours_de_livraison' || newStatus === 'livree')
+  ) {
+    throw new Error('Précommande pas encore payée en totalité : elle ne peut pas encore être livrée.')
+  }
+
+  // A machine tracked by serial can't leave without its serial: that is
+  // what the invoice prints and what the warranty follows.
+  if (newStatus === 'livree') {
+    const missing = await missingSerials(order.id)
+    if (missing.length > 0) {
+      throw new Error(`Attribuez d'abord les numéros de série : ${missing.join(', ')}.`)
+    }
   }
 
   // No invoice requirement here on purpose. The admin uploads the PDF
@@ -293,12 +331,19 @@ export async function updateDeliveryStatus(
   // was not already 'livree'. The early return above guarantees that:
   // re-selecting the same status never reaches here, so an admin toggling
   // the dropdown cannot deduct twice for one order.
+  // Products tracked by serial are recounted by the database from their
+  // units, so this decrement leaves them as they are.
   if (newStatus === 'livree') {
     await decrementStockForOrder(order.id)
   }
+  if (newStatus === 'annulee') {
+    await releaseOrderUnits(order.id)
+  }
 
-  // Cancelling a paid web order takes back the advisor's commission.
-  if (!isAdvisorSale && order.advisor_id) {
+  // Cancelling a paid web order takes back the advisor's commission, and
+  // cancelling (or restoring) any order its installer's pay.
+  const cancellationChanged = newStatus === 'annulee' || order.delivery_status === 'annulee'
+  if (!isAdvisorSale && (order.advisor_id || cancellationChanged)) {
     await reconcileSaleCommission(order.id, adminUserId)
   }
 }
@@ -320,7 +365,7 @@ export async function updatePaymentStatus(
 
   const { data: order, error: fetchError } = await supabase
     .from('orders')
-    .select('id, status, delivery_status, source, advisor_id')
+    .select('id, status, delivery_status, source, advisor_id, payment_method')
     .eq('reference', reference)
     .maybeSingle()
 
@@ -332,6 +377,9 @@ export async function updatePaymentStatus(
   }
   if (order.delivery_status === 'annulee') {
     throw new Error('Cette commande est annulée.')
+  }
+  if (order.payment_method === 'precommande' || order.payment_method === 'facilite') {
+    throw new Error('Le paiement de cette commande suit les versements enregistrés.')
   }
 
   const newStatus: PaymentStatus = paid ? 'payee' : 'en_attente'

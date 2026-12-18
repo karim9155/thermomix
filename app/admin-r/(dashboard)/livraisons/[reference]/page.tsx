@@ -10,6 +10,18 @@ import { EstimatedDeliveryControl } from '@/components/admin/estimated-delivery-
 import { InvoiceUploadControl } from '@/components/admin/invoice-upload-control'
 import { OrderAdvisorControl } from '@/components/admin/order-advisor-control'
 import { listAdvisors } from '@/lib/conseiller/network'
+import { availableUnits, orderSerialLines } from '@/lib/admin/units'
+import { OrderSerials, type OrderSerialsLine } from '@/components/admin/order-serials'
+import { InvoiceGenerator } from '@/components/admin/invoice-generator'
+import { InstallationControl } from '@/components/admin/installation-control'
+import { OrderPayments } from '@/components/admin/order-payments'
+import { paymentSummary } from '@/lib/admin/payments'
+import { listOrderEffects } from '@/lib/admin/effects'
+import { OrderEffects } from '@/components/admin/order-effects'
+import { orderWarranties } from '@/lib/admin/warranty'
+import { WarrantyBadge, warrantyLine } from '@/components/admin/warranty-badge'
+import { todayInTunis } from '@/lib/conseiller/sales'
+import { invoiceDraft, orderInvoice } from '@/lib/invoice/store'
 import {
   parseEstimatedDeliveryEvent,
   parsePaymentEvent,
@@ -73,16 +85,36 @@ export default async function LivraisonDetailPage({
     notFound()
   }
 
-  // Only web orders can be (re)attributed; an order form belongs to the
-  // advisor who wrote it.
-  const advisors =
-    order.source === 'web'
-      ? (await listAdvisors()).map((advisor) => ({
-          id: advisor.id,
-          name: `${advisor.prenom} ${advisor.nom}`,
-          suspended: advisor.status === 'suspendu',
-        }))
-      : []
+  // Any advisor can install any order; only web orders can be
+  // (re)attributed, as an order form belongs to the advisor who wrote it.
+  const advisors = (await listAdvisors()).map((advisor) => ({
+    id: advisor.id,
+    name: `${advisor.prenom} ${advisor.nom}`,
+    suspended: advisor.status === 'suspendu',
+  }))
+
+  // Machines tracked by serial on this order, with what's left on the shelf.
+  const serialLines = await orderSerialLines(order.id)
+  const shelf = await availableUnits(serialLines.map((line) => line.sku))
+  const serials: OrderSerialsLine[] = serialLines.map((line) => ({
+    sku: line.sku,
+    name: line.name,
+    quantity: line.quantity,
+    units: line.units.map((unit) => ({ id: unit.id, serialNumber: unit.serialNumber })),
+    available: (shelf.get(line.sku) ?? []).map((unit) => ({ id: unit.id, serialNumber: unit.serialNumber })),
+  }))
+
+  const [issuedInvoice, draft, payments] = await Promise.all([
+    orderInvoice(order.id),
+    invoiceDraft(order.reference),
+    paymentSummary(order.id),
+  ])
+  // A précommande is paid by recorded payments, never switched by hand.
+  const isPrecommande = order.paymentMethod === 'precommande'
+  const isFacilite = order.paymentMethod === 'facilite'
+  const effects = isFacilite ? await listOrderEffects(order.id) : []
+  // Machines sold on this order, each under warranty from the sale date.
+  const warranties = await orderWarranties(order.id)
 
   return (
     <div className="admin-page">
@@ -100,7 +132,7 @@ export default async function LivraisonDetailPage({
         <h1>{order.reference}</h1>
         <div className="admin-detail-controls">
           <DeliveryStatusControl reference={order.reference} currentStatus={order.deliveryStatus} />
-          {order.source === 'web' ? (
+          {order.source === 'web' && !isPrecommande && !isFacilite ? (
             <PaymentStatusControl reference={order.reference} currentStatus={order.status} />
           ) : null}
           <EstimatedDeliveryControl
@@ -194,6 +226,12 @@ export default async function LivraisonDetailPage({
             </div>
 
             <div className="admin-totals">
+              {order.discountTTC > 0 ? (
+                <div>
+                  <span>{order.promoCode ? `Code promo ${order.promoCode}` : 'Remise TTC'}</span>
+                  <strong>- {formatPrice(order.discountTTC)}</strong>
+                </div>
+              ) : null}
               <div>
                 <span>Sous-total HT</span>
                 <strong>{formatPriceHT(order.subtotalHT)}</strong>
@@ -225,6 +263,14 @@ export default async function LivraisonDetailPage({
             </div>
           </section>
 
+          {serials.length > 0 ? (
+            <OrderSerials
+              reference={order.reference}
+              lines={serials}
+              locked={order.deliveryStatus === 'annulee'}
+            />
+          ) : null}
+
           <section className="admin-card">
             <h2>Historique des statuts</h2>
             {order.history.length === 0 ? (
@@ -250,11 +296,81 @@ export default async function LivraisonDetailPage({
 
         <aside className="admin-card admin-detail-side">
           <h2>Facture</h2>
+          <InvoiceGenerator
+            reference={order.reference}
+            issued={
+              issuedInvoice
+                ? {
+                    number: issuedInvoice.number,
+                    issuedAt: issuedInvoice.issuedAt,
+                    totalTTC: issuedInvoice.document.totals.totalTTC,
+                  }
+                : null
+            }
+            lines={draft.lines}
+            deliveryTTC={draft.deliveryTTC}
+            defaultDiscountTTC={draft.discountTTC}
+            orderTotal={draft.orderTotal}
+            blocked={draft.blocked}
+          />
+
+          <h3 className="invoice-upload-heading">Ou uploader un PDF</h3>
           <InvoiceUploadControl
             reference={order.reference}
             hasInvoice={order.invoicePath !== null}
             isDelivered={order.deliveryStatus === 'livree'}
           />
+
+          {warranties.length > 0 ? (
+            <>
+              <h2>Garantie</h2>
+              <ul className="warranty-list">
+                {warranties.map((warranty) => (
+                  <li key={warranty.unitId}>
+                    <span>
+                      <strong>{warranty.serialNumber}</strong> · {warrantyLine(warranty)}
+                    </span>
+                    <WarrantyBadge warranty={warranty} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
+          <h2>Installation</h2>
+          <InstallationControl
+            reference={order.reference}
+            installation={order.installation}
+            advisors={advisors}
+            today={todayInTunis()}
+            locked={order.deliveryStatus === 'annulee'}
+          />
+
+          {isFacilite ? (
+            <>
+              <h2>Effets (kimbiala)</h2>
+              <OrderEffects
+                reference={order.reference}
+                effects={effects}
+                today={todayInTunis()}
+                locked={order.deliveryStatus === 'annulee'}
+              />
+            </>
+          ) : null}
+
+          {isPrecommande || isFacilite || payments.payments.length > 0 ? (
+            <>
+              <h2>Versements</h2>
+              <OrderPayments
+                reference={order.reference}
+                summary={payments}
+                today={todayInTunis()}
+                locked={order.deliveryStatus === 'annulee'}
+                invoiced={issuedInvoice !== null && !isFacilite}
+                manual={!isFacilite}
+              />
+            </>
+          ) : null}
 
           <h2>Paiement</h2>
           <dl className="admin-def-list">

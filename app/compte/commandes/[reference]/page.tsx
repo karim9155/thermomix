@@ -3,9 +3,16 @@ import Link from 'next/link'
 import { ArrowLeft, FileText } from 'lucide-react'
 import { requireCustomer } from '@/lib/compte/guard'
 import { getCustomerOrder } from '@/lib/compte/orders'
+import { paymentSummaryForReference } from '@/lib/admin/payments'
+import { PAYMENT_KIND_LABELS } from '@/lib/admin/payment-format'
+import { effectsForReference } from '@/lib/admin/effects'
+import { warrantiesForReference } from '@/lib/admin/warranty'
+import { WarrantyBadge, warrantyLine } from '@/components/admin/warranty-badge'
+import { EffectStatusBadge, formatDay } from '@/components/admin/effect-badge'
 import { DeliveryStatusBadge, PaymentStatusBadge, paymentMethodLabel } from '@/components/admin/badges'
 import { formatPrice, formatPriceHT } from '@/lib/product-format'
 import { formatEstimatedDelivery } from '@/lib/admin/order-format'
+import { invoiceForReference } from '@/lib/invoice/store'
 
 export async function generateMetadata({ params }: { params: Promise<{ reference: string }> }) {
   const { reference } = await params
@@ -48,6 +55,17 @@ export default async function CompteCommandePage({
     notFound()
   }
 
+  // Only now, with the order known to be theirs: the generated invoice
+  // is read with the service role.
+  // Précommande: the payments made so far, each with its receipt. Read
+  // with the service role, which is safe once getCustomerOrder() above has
+  // proved the order is theirs.
+  const paidOverTime = order.paymentMethod === 'precommande' || order.paymentMethod === 'facilite'
+  const payments = paidOverTime ? await paymentSummaryForReference(order.reference) : null
+  const effects = order.paymentMethod === 'facilite' ? await effectsForReference(order.reference) : []
+  const warranties = await warrantiesForReference(order.reference)
+  const hasInvoice = order.invoicePath !== null || (await invoiceForReference(order.reference)) !== null
+
   return (
     <div className="compte-page">
       <Link href="/compte" className="back-link">
@@ -61,7 +79,12 @@ export default async function CompteCommandePage({
             Passée le {dateTimeFormatter.format(new Date(order.createdAt))}
           </p>
         </div>
-        <DeliveryStatusBadge status={order.deliveryStatus} />
+        <div className="compte-detail-actions">
+          <DeliveryStatusBadge status={order.deliveryStatus} />
+          <Link href={`/compte/reclamations/nouvelle?commande=${order.reference}`} className="outline-button">
+            Signaler un problème
+          </Link>
+        </div>
       </div>
 
       <div className="compte-detail-grid">
@@ -92,6 +115,12 @@ export default async function CompteCommandePage({
           </table>
 
           <div className="compte-totals">
+            {order.discountTTC > 0 ? (
+              <div>
+                <span>{order.promoCode ? `Code promo ${order.promoCode}` : 'Remise TTC'}</span>
+                <strong>- {formatPrice(order.discountTTC)}</strong>
+              </div>
+            ) : null}
             <div>
               <span>Sous-total HT</span>
               <strong>{formatPriceHT(order.subtotalHT)}</strong>
@@ -131,10 +160,10 @@ export default async function CompteCommandePage({
               <dd>
                 <DeliveryStatusBadge status={order.deliveryStatus} />
                 {/* Sits with the status it depends on: the invoice only
-                    exists once the admin has uploaded one for a delivered
-                    order. The route re-checks that server-side — hiding
+                    exists once the admin has generated or uploaded one
+                    for a delivered order. The route re-checks that server-side — hiding
                     the button is a courtesy, not the rule. */}
-                {order.deliveryStatus === 'livree' && order.invoicePath ? (
+                {order.deliveryStatus === 'livree' && hasInvoice ? (
                   <a
                     className="primary-button full center compte-invoice-button"
                     href={`/compte/commandes/${order.reference}/facture`}
@@ -171,6 +200,22 @@ export default async function CompteCommandePage({
           </dl>
 
 
+          {warranties.length > 0 ? (
+            <>
+              <h2 className="compte-card-subheading">Garantie</h2>
+              <ul className="warranty-list">
+                {warranties.map((warranty) => (
+                  <li key={warranty.unitId}>
+                    <span>
+                      <strong>{warranty.serialNumber}</strong> · {warrantyLine(warranty)}
+                    </span>
+                    <WarrantyBadge warranty={warranty} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
           <h2 className="compte-card-subheading">Paiement</h2>
           <dl className="compte-def-list">
             <div>
@@ -184,6 +229,60 @@ export default async function CompteCommandePage({
               </dd>
             </div>
           </dl>
+          {payments ? (
+            <div className="compte-payments">
+              <dl className="compte-def-list">
+                <div>
+                  <dt>Versé</dt>
+                  <dd>{formatPrice(payments.paid)}</dd>
+                </div>
+                <div>
+                  <dt>Reste à payer</dt>
+                  <dd>
+                    <strong>{formatPrice(payments.remaining)}</strong>
+                  </dd>
+                </div>
+              </dl>
+              {payments.payments.filter((payment) => !payment.cancelledAt).length > 0 ? (
+                <ul>
+                  {payments.payments
+                    .filter((payment) => !payment.cancelledAt)
+                    .map((payment) => (
+                      <li key={payment.id}>
+                        <span>
+                          {new Intl.DateTimeFormat('fr-TN', { timeZone: 'UTC' }).format(new Date(`${payment.paidOn}T00:00:00Z`))}
+                          {' · '}
+                          {PAYMENT_KIND_LABELS[payment.method]} · {formatPrice(payment.amount)}
+                        </span>
+                        <a href={`/compte/commandes/${order.reference}/paiements/${payment.id}`}>Reçu {payment.receiptNumber}</a>
+                      </li>
+                    ))}
+                </ul>
+              ) : null}
+              {effects.length > 0 ? (
+                <>
+                  <h3 className="compte-effects-title">Vos effets</h3>
+                  <ul className="compte-effects">
+                    {effects.map((effect) => (
+                      <li key={effect.id}>
+                        <span>
+                          {formatDay(effect.dueDate)} · N° {effect.effectNumber} · {formatPrice(effect.amount)}
+                        </span>
+                        <EffectStatusBadge effect={effect} />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              <p className="compte-muted">
+                {payments.remaining <= 0
+                  ? 'Commande réglée en totalité.'
+                  : order.paymentMethod === 'facilite'
+                    ? 'Chaque effet est encaissé à son échéance ; un reçu est établi pour chacun.'
+                    : 'Votre commande vous sera remise, avec sa facture, une fois le montant réglé en totalité.'}
+              </p>
+            </div>
+          ) : null}
         </aside>
       </div>
     </div>

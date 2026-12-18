@@ -13,6 +13,7 @@ export type ClientFormDefaults = {
   nom: string
   telephone: string
   email: string
+  cinMf: string
   adresse: string
   ville: string
   gouvernorat: string
@@ -26,6 +27,7 @@ export const EMPTY_CLIENT: ClientFormDefaults = {
   nom: '',
   telephone: '',
   email: '',
+  cinMf: '',
   adresse: '',
   ville: '',
   gouvernorat: '',
@@ -80,6 +82,15 @@ export function ClientForm({
         <label>
           Email (facultatif)
           <input type="email" name="email" defaultValue={defaults.email} />
+        </label>
+        <label>
+          CIN ou MF (facultatif)
+          <input
+            name="cinMf"
+            defaultValue={defaults.cinMf}
+            placeholder="CIN (8 chiffres) ou matricule fiscal"
+            maxLength={20}
+          />
         </label>
         <label className="wide">
           Adresse

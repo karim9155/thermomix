@@ -142,6 +142,10 @@ export async function createOrder(input: {
   // The advisor whose affiliate link this customer followed, decided
   // server-side by lib/conseiller/affiliation.ts. Null for most orders.
   advisorId?: string | null
+  /** Discount TTC already taken off totalTTC, and the promo code behind it. */
+  discountTTC?: number
+  promoCodeId?: string | null
+  promoCode?: string | null
 }): Promise<Order> {
   const supabase = createAdminClient()
 
@@ -173,6 +177,9 @@ export async function createOrder(input: {
         user_id: input.userId,
         advisor_id: input.advisorId ?? null,
         attribution_source: input.advisorId ? 'lien' : null,
+        discount_ttc: input.discountTTC ?? 0,
+        promo_code_id: input.promoCodeId ?? null,
+        promo_code: input.promoCode ?? null,
       })
       .select('id, reference, created_at')
       .single()

@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, ArrowRight, Banknote, CreditCard, Home, Store } from 'lucide-react'
 import { useCart } from '@/lib/cart-context'
 import { AdvisorCodeField } from '@/components/advisor-code-field'
+import { PromoCodeField, type AppliedPromo } from '@/components/promo-code-field'
 import { checkoutFormSchema, type CheckoutFormValues } from '@/lib/checkout-schema'
 import type { ProductCategory } from '@/lib/product-format'
 import {
@@ -52,6 +53,14 @@ export function CheckoutForm({
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [advisorCode, setAdvisorCode] = useState('')
+  const [promo, setPromo] = useState<AppliedPromo | null>(null)
+  // A discount is worked out for one cart: any change to it drops the code,
+  // to be applied again on the new cart.
+  const cartKey = items.map((item) => `${item.sku}:${item.quantity}`).join(',')
+  useEffect(() => {
+    setPromo(null)
+  }, [cartKey])
+  const discount = promo?.discount ?? 0
 
   const {
     register,
@@ -143,6 +152,7 @@ export function CheckoutForm({
             quantity: item.quantity,
           })),
           advisorCode: advisorCode.trim() || undefined,
+          promoCode: promo?.code,
         }),
       })
 
@@ -156,6 +166,9 @@ export function CheckoutForm({
           router.push(`/compte/connexion?next=${encodeURIComponent('/commande')}`)
           return
         }
+        // A code that stopped working since it was applied is dropped, so
+        // the summary shows what the order would really cost.
+        if (data.field === 'promoCode') setPromo(null)
         setSubmitError(data.error ?? 'Une erreur est survenue. Merci de réessayer.')
         setSubmitting(false)
         return
@@ -340,6 +353,12 @@ export function CheckoutForm({
             currentAdvisorName={currentAdvisorName}
           />
 
+          <PromoCodeField
+            items={items.map((item) => ({ sku: item.sku, slug: item.slug, quantity: item.quantity }))}
+            applied={promo}
+            onApplied={setPromo}
+          />
+
           <h2>Mode de paiement</h2>
           <div className="payment-options">
             <label className={paymentMethod === 'cash' ? 'payment-card active' : 'payment-card'}>
@@ -419,6 +438,12 @@ export function CheckoutForm({
             <span>Total</span>
             <strong>{formatPrice(totalTTC)}</strong>
           </div>
+          {promo ? (
+            <div className="summary-discount">
+              <span>Code promo {promo.code}</span>
+              <strong>- {formatPrice(discount)}</strong>
+            </div>
+          ) : null}
           {/* Home delivery only — store pickup has no shipping fee, so the
               row disappears entirely rather than showing 0. */}
           {deliveryFee > 0 ? (
@@ -442,7 +467,7 @@ export function CheckoutForm({
             <span>Total TTC à payer</span>
             <strong>
               {formatPrice(
-                deliveryFee + (paymentMethod === 'cash' ? totalTTC + TIMBRE_FISCAL : totalTTC),
+                deliveryFee - discount + (paymentMethod === 'cash' ? totalTTC + TIMBRE_FISCAL : totalTTC),
               )}
             </strong>
           </div>
