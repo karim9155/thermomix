@@ -4,10 +4,15 @@ import { listApplications, listGrades } from '@/lib/conseiller/network'
 import { dateFormatter } from '@/lib/conseiller/format'
 import { ApplicationStatusBadge } from '@/components/conseiller/badges'
 import { ApplicationDecision } from '@/components/admin/application-decision'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can, hasFlag } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export const metadata = { title: 'Candidatures' }
 
 export default async function CandidaturesPage() {
+  const staff = await requireStaffPage('conseillers')
+  const canWrite = can(staff, 'conseillers', 'write')
   const [applications, grades] = await Promise.all([listApplications(), listGrades()])
 
   const pending = applications.filter((application) => application.status === 'en_attente')
@@ -15,6 +20,7 @@ export default async function CandidaturesPage() {
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/conseillers" className="back-link">
         <ArrowLeft size={16} /> Retour aux conseillers
       </Link>
@@ -74,6 +80,7 @@ export default async function CandidaturesPage() {
                   applicationId={application.id}
                   grades={grades}
                   cin={application.cin}
+                  canAccept={hasFlag(staff, 'access_links', 'conseillers', 'write')}
                 />
               </article>
             ))}
@@ -131,6 +138,7 @@ export default async function CandidaturesPage() {
           </div>
         )}
       </section>
+      </WriteArea>
     </div>
   )
 }

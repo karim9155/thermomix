@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 import { getComplaint } from '@/lib/reclamations/store'
 import { COMPLAINT_CATEGORY_LABELS, COMPLAINT_FILER_LABELS, type ComplaintStatus } from '@/lib/reclamations/format'
 import { formatDateTime } from '@/components/reclamations/status-badge'
@@ -14,7 +16,8 @@ export const metadata = { title: 'Réclamation' }
 
 export default async function AdminReclamationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const admin = await requireAdmin()
+  const admin = await requireStaffPage('reclamations')
+  const canWrite = can(admin, 'reclamations', 'write')
   const complaint = await getComplaint(id, { kind: 'admin', userId: admin.id })
   if (!complaint) notFound()
 
@@ -29,6 +32,7 @@ export default async function AdminReclamationPage({ params }: { params: Promise
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/reclamations" className="back-link">
         <ArrowLeft size={16} /> Réclamations
       </Link>
@@ -114,6 +118,7 @@ export default async function AdminReclamationPage({ params }: { params: Promise
           </dl>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

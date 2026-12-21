@@ -9,10 +9,15 @@ import {
   ClosePeriodButton,
   RuleForm,
 } from '@/components/admin/remuneration-controls'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export const metadata = { title: 'Rémunération' }
 
 export default async function RemunerationPage() {
+  const staff = await requireStaffPage('remuneration')
+  const canWrite = can(staff, 'remuneration', 'write')
   const [periods, rules, grades, advisors] = await Promise.all([
     listPeriodSummaries(),
     listRules(),
@@ -36,6 +41,7 @@ export default async function RemunerationPage() {
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <h1>Rémunération</h1>
 
       <section className="admin-section advisor-first-section">
@@ -165,6 +171,7 @@ export default async function RemunerationPage() {
           />
         </section>
       </div>
+      </WriteArea>
     </div>
   )
 }

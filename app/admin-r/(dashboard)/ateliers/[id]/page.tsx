@@ -10,10 +10,12 @@ import {
   WorkshopStatusBadge,
 } from '@/components/conseiller/workshop-display'
 import { SalesTable } from '@/components/conseiller/sales-table'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Atelier' }
 
 export default async function AtelierAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage('ateliers')
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
 

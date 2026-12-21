@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireFlag, requireStaff } from '@/lib/admin/guard'
 import {
   closeChallenge,
   createChallenge,
@@ -27,7 +27,7 @@ function message(error: unknown): string {
 }
 
 async function adminActor() {
-  const admin = await requireAdmin()
+  const admin = await requireStaff('challenges')
   return { id: admin.id, role: 'admin' as const }
 }
 
@@ -115,7 +115,8 @@ export async function setChallengePublishedAction(
 
 export async function deleteChallengeAction(id: string): Promise<ChallengeActionState> {
   try {
-    await deleteChallenge(id, await adminActor())
+    const admin = await requireFlag('hard_delete', 'challenges', 'write')
+    await deleteChallenge(id, { id: admin.id, role: 'admin' as const })
   } catch (error) {
     return { error: message(error) }
   }

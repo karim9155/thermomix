@@ -4,10 +4,13 @@ import { listChallenges } from '@/lib/conseiller/challenges'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { CHALLENGE_STATUS_CLASS, CHALLENGE_STATUS_LABELS } from '@/lib/conseiller/format'
 import { ChallengeCard } from '@/components/conseiller/challenge-display'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Challenges' }
 
 export default async function ChallengesPage() {
+  const staff = await requireStaffPage('challenges')
   const [challenges, today] = [await listChallenges(), todayInTunis()]
 
   // Published challenges whose end date has passed are waiting on the
@@ -18,9 +21,11 @@ export default async function ChallengesPage() {
     <div className="admin-page">
       <div className="admin-section-heading">
         <h1>Challenges</h1>
-        <Link href="/admin-r/challenges/nouveau" className="primary-button">
-          <Plus size={17} /> Nouveau challenge
-        </Link>
+        {can(staff, 'challenges', 'write') ? (
+          <Link href="/admin-r/challenges/nouveau" className="primary-button">
+            <Plus size={17} /> Nouveau challenge
+          </Link>
+        ) : null}
       </div>
 
       {toClose.length > 0 ? (

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { paymentReceipt } from '@/lib/admin/payments'
 import { buildPaymentReceiptPdf } from '@/lib/invoice/receipt-pdf'
 
@@ -11,7 +11,7 @@ export async function GET(
   const { reference, id } = await params
 
   try {
-    await requireAdmin()
+    await requireStaff('commandes', 'read')
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Non authentifié.' }, { status: 401 })
   }

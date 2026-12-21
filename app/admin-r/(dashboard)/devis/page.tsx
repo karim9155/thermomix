@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react'
 import { listDevis } from '@/lib/invoice/devis'
 import { formatAmount } from '@/lib/invoice/compute'
 import { DevisStatusBadge } from '@/components/admin/devis-status-badge'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Devis' }
 
@@ -14,15 +16,18 @@ const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
 })
 
 export default async function DevisListPage() {
+  const staff = await requireStaffPage('devis')
   const devis = await listDevis()
 
   return (
     <div className="admin-page">
       <div className="admin-section-heading">
         <h1>Devis</h1>
-        <Link href="/admin-r/devis/nouveau" className="primary-button">
-          <Plus size={17} /> Nouveau devis
-        </Link>
+        {can(staff, 'devis', 'write') ? (
+          <Link href="/admin-r/devis/nouveau" className="primary-button">
+            <Plus size={17} /> Nouveau devis
+          </Link>
+        ) : null}
       </div>
 
       {devis.length === 0 ? (

@@ -6,6 +6,7 @@ import { listAdvisors } from '@/lib/conseiller/network'
 import { parsePeriod } from '@/lib/conseiller/stats'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { ActivityFeed } from '@/components/conseiller/activity-feed'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Activité des conseillers' }
 
@@ -23,6 +24,7 @@ export default async function ActivitePage({
 }: {
   searchParams: Promise<{ conseiller?: string; du?: string; au?: string }>
 }) {
+  await requireStaffPage('conseillers')
   const params = await searchParams
   const today = todayInTunis()
   // Default: the last 7 days — the feed is for keeping an eye on things.

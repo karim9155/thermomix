@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { addComplaintMessage, setComplaintStatus } from '@/lib/reclamations/store'
 import type { ComplaintStatus } from '@/lib/reclamations/format'
 
@@ -22,7 +22,7 @@ function revalidate(id: string) {
 
 export async function adminReplyComplaintAction(id: string, body: string, internal: boolean): Promise<{ error?: string }> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('reclamations')
     await addComplaintMessage(id, { body, internal }, { kind: 'admin', userId: admin.id })
   } catch (error) {
     return { error: message(error) }
@@ -33,7 +33,7 @@ export async function adminReplyComplaintAction(id: string, body: string, intern
 
 export async function setComplaintStatusAction(id: string, status: ComplaintStatus): Promise<{ error?: string }> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('reclamations')
     await setComplaintStatus(id, status, { kind: 'admin', userId: admin.id })
   } catch (error) {
     return { error: message(error) }

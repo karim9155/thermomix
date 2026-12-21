@@ -24,7 +24,14 @@ function useRunner() {
 }
 
 /** Publish, unpublish or delete (H2). */
-export function ChallengeStatusControls({ challenge }: { challenge: Challenge }) {
+export function ChallengeStatusControls({
+  challenge,
+  canDelete = false,
+}: {
+  challenge: Challenge
+  /** Deleting a draft needs the hard_delete switch. */
+  canDelete?: boolean
+}) {
   const { pending, error, run } = useRunner()
 
   return (
@@ -43,6 +50,7 @@ export function ChallengeStatusControls({ challenge }: { challenge: Challenge })
           >
             <Send size={15} /> Publier
           </button>
+          {canDelete ? (
           <button
             type="button"
             className="outline-button advisor-suspend-button"
@@ -53,6 +61,7 @@ export function ChallengeStatusControls({ challenge }: { challenge: Challenge })
           >
             <Trash2 size={15} /> Supprimer
           </button>
+          ) : null}
         </>
       ) : null}
       {challenge.status === 'publie' ? (

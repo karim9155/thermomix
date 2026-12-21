@@ -8,7 +8,10 @@ export default async function AdminDashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const admin = await requireAdminPage()
+  // Display only (which sidebar items to show). Not a security check: a
+  // layout is not re-run on every client navigation, so each page guards
+  // itself with requireStaffPage() and friends.
+  const staff = await requireAdminPage()
 
-  return <AdminShell email={admin.email}>{children}</AdminShell>
+  return <AdminShell staff={staff}>{children}</AdminShell>
 }

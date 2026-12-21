@@ -12,17 +12,26 @@ import type { AccessLinkResult } from '@/lib/conseiller/accounts'
  * it on over WhatsApp. It opens the advisor's account, so the copy says
  * to send it to them only.
  */
-export function AccessLinkNotice({ access }: { access: AccessLinkResult }) {
+export function AccessLinkNotice({
+  access,
+  recipient = 'conseiller',
+}: {
+  access: AccessLinkResult
+  /** Who the link is for: an advisor, or a staff member (Équipe panel). */
+  recipient?: 'conseiller' | 'membre'
+}) {
+  const to = recipient === 'membre' ? 'au membre' : 'au conseiller'
+
   return (
     <div className="advisor-access-notice">
       <p>
         {access.emailSent ? (
           <>
-            <MailCheck size={16} /> Email envoyé au conseiller.
+            <MailCheck size={16} /> Email envoyé {to}.
           </>
         ) : (
           <>
-            <TriangleAlert size={16} /> Email non envoyé : transmettez ce lien au conseiller.
+            <TriangleAlert size={16} /> Email non envoyé : transmettez ce lien {to}.
           </>
         )}
       </p>
@@ -30,7 +39,7 @@ export function AccessLinkNotice({ access }: { access: AccessLinkResult }) {
         <code>{access.link}</code>
         <CopyButton value={access.link} label="Copier le lien" />
       </div>
-      <small>Lien personnel, à usage unique : à transmettre uniquement au conseiller concerné.</small>
+      <small>Lien personnel, à usage unique : à transmettre uniquement {to} concerné.</small>
     </div>
   )
 }

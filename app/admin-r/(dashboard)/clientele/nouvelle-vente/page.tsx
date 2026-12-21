@@ -5,6 +5,7 @@ import { listProductsAdmin } from '@/lib/admin/products'
 import { availableUnits, trackedSkus } from '@/lib/admin/units'
 import { ShopSaleForm, type ShopSaleClient, type ShopSaleDevis } from '@/components/admin/shop-sale-form'
 import { devisIsValid, getDevis } from '@/lib/invoice/devis'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouvelle vente' }
 
@@ -20,6 +21,7 @@ export default async function NouvelleVentePage({
 }: {
   searchParams: Promise<{ client?: string; devis?: string }>
 }) {
+  await requireStaffPage('commandes', 'write')
   const { client: clientParam, devis: devisParam } = await searchParams
   const devis = devisParam ? await getDevis(devisParam) : undefined
 

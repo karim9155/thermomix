@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { getDevis } from '@/lib/invoice/devis'
 import { buildInvoicePdf } from '@/lib/invoice/pdf'
 
@@ -8,7 +8,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params
 
   try {
-    await requireAdmin()
+    await requireStaff('devis', 'read')
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Non authentifié.' },

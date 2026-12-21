@@ -4,8 +4,11 @@ import { ArrowLeft, Download, Printer, ShoppingBag } from 'lucide-react'
 import { getDevis } from '@/lib/invoice/devis'
 import { formatAmount } from '@/lib/invoice/compute'
 import { DevisStatusBadge } from '@/components/admin/devis-status-badge'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage('devis')
   const devis = await getDevis((await params).id)
   return { title: devis ? `Devis ${devis.number}` : 'Devis' }
 }
@@ -18,6 +21,7 @@ const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
 })
 
 export default async function DevisDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const staff = await requireStaffPage('devis')
   const devis = await getDevis((await params).id)
   if (!devis) notFound()
 
@@ -167,7 +171,7 @@ export default async function DevisDetailPage({ params }: { params: Promise<{ id
                 {devis.orderReference}
               </Link>
             </p>
-          ) : (
+          ) : can(staff, 'commandes', 'write') ? (
             <div className="invoice-generator">
               <Link
                 href={`/admin-r/clientele/nouvelle-vente?devis=${devis.id}`}
@@ -181,7 +185,7 @@ export default async function DevisDetailPage({ params }: { params: Promise<{ id
                   : 'La vente reprend les articles, les prix et la remise du devis.'}
               </p>
             </div>
-          )}
+          ) : null}
         </aside>
       </div>
     </div>

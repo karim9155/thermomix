@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireFlag } from '@/lib/admin/guard'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import {
   getLeaderboard,
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic'
 /** Statistics as CSV for a period (J11): ?type=classement|regions|profils&du=&au=. Admin only. */
 export async function GET(request: NextRequest) {
   try {
-    await requireAdmin()
+    await requireFlag('exports', 'statistiques', 'read')
   } catch {
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   }

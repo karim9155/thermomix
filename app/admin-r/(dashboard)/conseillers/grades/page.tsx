@@ -3,16 +3,22 @@ import { ArrowLeft } from 'lucide-react'
 import { hasCriteria, listGradesDetailed } from '@/lib/conseiller/grades'
 import { formatAmount } from '@/lib/conseiller/format'
 import { GradeArchiveButton, GradeForm } from '@/components/admin/grade-forms'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export const metadata = { title: 'Grades' }
 
 export default async function GradesPage() {
+  const staff = await requireStaffPage('plan')
+  const canWrite = can(staff, 'plan', 'write')
   const grades = await listGradesDetailed()
   const nextRank = Math.max(0, ...grades.map((grade) => grade.rank)) + 1
   const startingRank = grades.find((grade) => !grade.isArchived)?.rank
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/conseillers" className="back-link">
         <ArrowLeft size={16} /> Retour aux conseillers
       </Link>
@@ -66,6 +72,7 @@ export default async function GradesPage() {
         <h2>Nouveau grade</h2>
         <GradeForm nextRank={nextRank} />
       </section>
+      </WriteArea>
     </div>
   )
 }

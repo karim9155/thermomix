@@ -8,6 +8,7 @@ import { parsePeriod } from '@/lib/conseiller/stats'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { PeriodPicker } from '@/components/conseiller/period-picker'
 import { JournalDays, JournalSummary } from '@/components/conseiller/journal-view'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: "Journal d'activité" }
 
@@ -18,6 +19,7 @@ export default async function JournalAdminPage({
   params: Promise<{ id: string }>
   searchParams: Promise<{ du?: string; au?: string }>
 }) {
+  await requireStaffPage('conseillers')
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
 

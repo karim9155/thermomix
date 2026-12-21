@@ -28,8 +28,12 @@ import {
   formatEstimatedDelivery,
 } from '@/lib/admin/order-format'
 import { formatPrice, formatPriceHT } from '@/lib/product-format'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export async function generateMetadata({ params }: { params: Promise<{ reference: string }> }) {
+  await requireStaffPage('commandes')
   const { reference } = await params
   return { title: reference }
 }
@@ -78,6 +82,8 @@ export default async function LivraisonDetailPage({
 }: {
   params: Promise<{ reference: string }>
 }) {
+  const staff = await requireStaffPage('commandes')
+  const canWrite = can(staff, 'commandes', 'write')
   const { reference } = await params
   const order = await getOrderDetail(reference)
 
@@ -118,6 +124,7 @@ export default async function LivraisonDetailPage({
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r" className="back-link">
         <ArrowLeft size={16} /> Retour aux commandes
       </Link>
@@ -414,6 +421,7 @@ export default async function LivraisonDetailPage({
           </a>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

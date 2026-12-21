@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { createGrade, setGradeArchived, updateGrade } from '@/lib/conseiller/grades'
 import { changeAdvisorGrade } from '@/lib/conseiller/accounts'
 import { todayInTunis } from '@/lib/conseiller/sales'
@@ -15,8 +15,8 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : 'Une erreur est survenue.'
 }
 
-async function adminActor() {
-  const admin = await requireAdmin()
+async function adminActor(section: 'plan' | 'conseillers' = 'plan') {
+  const admin = await requireStaff(section)
   return { id: admin.id, role: 'admin' as const }
 }
 
@@ -104,7 +104,8 @@ export async function promoteAction(
   }
 
   try {
-    await changeAdvisorGrade(advisorId, gradeId, reason.slice(0, 500), await adminActor())
+    // Promoting an advisor changes the advisor, not the plan: Conseillers.
+    await changeAdvisorGrade(advisorId, gradeId, reason.slice(0, 500), await adminActor('conseillers'))
   } catch (error) {
     return { error: message(error) }
   }

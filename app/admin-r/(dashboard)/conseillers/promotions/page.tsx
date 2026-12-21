@@ -4,16 +4,22 @@ import { evaluateAdvisors } from '@/lib/conseiller/grades'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { formatAmount } from '@/lib/conseiller/format'
 import { PromoteButton } from '@/components/admin/grade-forms'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export const metadata = { title: 'Promotions proposées' }
 
 export default async function PromotionsPage() {
+  const staff = await requireStaffPage('conseillers')
+  const canWrite = can(staff, 'conseillers', 'write')
   const evaluations = await evaluateAdvisors(todayInTunis())
   const proposals = evaluations.filter((entry) => entry.proposed)
   const below = evaluations.filter((entry) => !entry.meetsCurrent && !entry.proposed)
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/conseillers" className="back-link">
         <ArrowLeft size={16} /> Retour aux conseillers
       </Link>
@@ -94,6 +100,7 @@ export default async function PromotionsPage() {
           </ul>
         </section>
       ) : null}
+      </WriteArea>
     </div>
   )
 }

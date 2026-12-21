@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { listComplaints } from '@/lib/reclamations/store'
 import { COMPLAINT_STATUSES, COMPLAINT_STATUS_LABELS, type ComplaintStatus } from '@/lib/reclamations/format'
 import { ComplaintsTable } from '@/components/reclamations/complaints-table'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Réclamations' }
 
@@ -14,7 +14,7 @@ export default async function AdminReclamationsPage({
 }: {
   searchParams: Promise<{ statut?: string }>
 }) {
-  const admin = await requireAdmin()
+  const admin = await requireStaffPage('reclamations')
   const { statut } = await searchParams
   const complaints = await listComplaints({ kind: 'admin', userId: admin.id })
   const tabs: { key: string; label: string; statuses: ComplaintStatus[] }[] = [

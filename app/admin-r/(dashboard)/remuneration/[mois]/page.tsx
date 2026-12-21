@@ -18,8 +18,12 @@ import {
 import { formatDay } from '@/components/conseiller/sale-summary'
 import { CommissionLines } from '@/components/conseiller/commission-lines'
 import { ClosePeriodButton, PayoutControl } from '@/components/admin/remuneration-controls'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can, hasFlag } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export async function generateMetadata({ params }: { params: Promise<{ mois: string }> }) {
+  await requireStaffPage('remuneration')
   const { mois } = await params
   const month = monthFromParam(mois)
   return { title: month ? `Rémunération ${formatMonth(month)}` : 'Rémunération' }
@@ -34,6 +38,8 @@ export default async function PeriodePage({
   params: Promise<{ mois: string }>
   searchParams: Promise<{ conseiller?: string }>
 }) {
+  const staff = await requireStaffPage('remuneration')
+  const canWrite = can(staff, 'remuneration', 'write')
   const [{ mois }, { conseiller }] = await Promise.all([params, searchParams])
   const month = monthFromParam(mois)
   if (!month) notFound()
@@ -49,6 +55,7 @@ export default async function PeriodePage({
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/remuneration" className="back-link">
         <ArrowLeft size={16} /> Retour à la rémunération
       </Link>
@@ -66,9 +73,11 @@ export default async function PeriodePage({
           </div>
         </div>
         <div className="advisor-control-buttons">
-          <a href={`/admin-r/remuneration/${mois}/export`} className="outline-button">
-            <Download size={15} /> Exporter (CSV)
-          </a>
+          {hasFlag(staff, 'exports', 'remuneration', 'read') ? (
+            <a href={`/admin-r/remuneration/${mois}/export`} className="outline-button">
+              <Download size={15} /> Exporter (CSV)
+            </a>
+          ) : null}
           {status === 'ouverte' && month < `${today.slice(0, 7)}-01` ? (
             <ClosePeriodButton month={month} label={formatMonth(month)} />
           ) : null}
@@ -177,6 +186,7 @@ export default async function PeriodePage({
           <CommissionLines entries={entries} orderHref="/admin-r/bons-de-commande" />
         </section>
       ) : null}
+      </WriteArea>
     </div>
   )
 }

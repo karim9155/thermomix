@@ -26,6 +26,8 @@ import { formatDay } from '@/components/conseiller/sale-summary'
 import { PeriodPicker } from '@/components/conseiller/period-picker'
 import { BarList } from '@/components/conseiller/bar-list'
 import { AutoRefresh } from '@/components/admin/auto-refresh'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { hasFlag } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Statistiques du réseau' }
 
@@ -34,6 +36,8 @@ export default async function StatistiquesPage({
 }: {
   searchParams: Promise<{ du?: string; au?: string }>
 }) {
+  const staff = await requireStaffPage('statistiques')
+  const canExport = hasFlag(staff, 'exports', 'statistiques', 'read')
   const today = todayInTunis()
   const period = parsePeriod(await searchParams, today)
 
@@ -126,9 +130,11 @@ export default async function StatistiquesPage({
       <section className="admin-section">
         <div className="admin-section-heading">
           <h2>Classement des conseillers</h2>
-          <a href={exportHref('classement')} className="outline-button advisor-small-button">
-            <Download size={14} /> CSV
-          </a>
+          {canExport ? (
+            <a href={exportHref('classement')} className="outline-button advisor-small-button">
+              <Download size={14} /> CSV
+            </a>
+          ) : null}
         </div>
         {leaderboard.length === 0 ? (
           <p className="admin-empty">Aucun conseiller actif.</p>
@@ -175,9 +181,11 @@ export default async function StatistiquesPage({
       <section className="admin-section">
         <div className="admin-section-heading">
           <h2>Chiffre d&apos;affaires par région du conseiller</h2>
-          <a href={exportHref('regions')} className="outline-button advisor-small-button">
-            <Download size={14} /> CSV
-          </a>
+          {canExport ? (
+            <a href={exportHref('regions')} className="outline-button advisor-small-button">
+              <Download size={14} /> CSV
+            </a>
+          ) : null}
         </div>
         <div className="admin-card">
           <BarList
@@ -194,9 +202,11 @@ export default async function StatistiquesPage({
       <section className="admin-section">
         <div className="admin-section-heading">
           <h2>Ventes par profil client</h2>
-          <a href={exportHref('profils')} className="outline-button advisor-small-button">
-            <Download size={14} /> CSV
-          </a>
+          {canExport ? (
+            <a href={exportHref('profils')} className="outline-button advisor-small-button">
+              <Download size={14} /> CSV
+            </a>
+          ) : null}
         </div>
         <p className="admin-muted advisor-help">
           {profile.total} vente(s) conseiller payée(s) sur la période. Les commandes en ligne n&apos;ont

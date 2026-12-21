@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { ZodError } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { createDevis, type DevisInput } from '@/lib/invoice/devis'
 
 export type DevisState = { error?: string }
@@ -12,7 +12,7 @@ export type DevisState = { error?: string }
 export async function createDevisAction(input: DevisInput): Promise<DevisState> {
   let id: string
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('devis')
     id = await createDevis(input, admin.id)
   } catch (error) {
     if (error instanceof ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }

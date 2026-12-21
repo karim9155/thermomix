@@ -91,11 +91,14 @@ export function ProductForm({
   initialValues,
   productId,
   images,
+  canHardDelete = false,
 }: {
   mode: 'create' | 'edit'
   initialValues: ProductFormValues
   productId?: string
   images?: AdminProductImage[]
+  /** Permanent deletion needs the hard_delete switch (shown only then). */
+  canHardDelete?: boolean
 }) {
   const router = useRouter()
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -353,7 +356,7 @@ export function ProductForm({
         </button>
       </div>
 
-      {mode === 'edit' ? (
+      {mode === 'edit' && canHardDelete ? (
         <section className="admin-card admin-danger-zone">
           <h2>Zone de danger</h2>
           <p>

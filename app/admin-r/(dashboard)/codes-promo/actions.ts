@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { ZodError, z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import {
   createPromoCode,
   deletePromoCode,
@@ -14,7 +14,7 @@ export type PromoState = { error?: string; success?: boolean }
 
 async function run(work: () => Promise<void>): Promise<PromoState> {
   try {
-    await requireAdmin()
+    await requireStaff('promos')
     await work()
   } catch (error) {
     if (error instanceof ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }

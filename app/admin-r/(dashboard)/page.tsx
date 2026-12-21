@@ -4,6 +4,8 @@ import { getDashboardStats } from '@/lib/admin/dashboard'
 import { listOrders, DELIVERY_STATUSES } from '@/lib/admin/orders'
 import { LivraisonsTable } from '@/components/admin/livraisons-table'
 import { formatPrice } from '@/lib/product-format'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Commandes' }
 
@@ -15,6 +17,7 @@ const DELIVERY_LABELS: Record<string, string> = {
 }
 
 export default async function AdminCommandesPage() {
+  const staff = await requireStaffPage('commandes')
   const orders = await listOrders()
   // getDashboardStats derives its counts from `orders`, so it genuinely has
   // to wait — but the one query it makes (out-of-stock products) is fired
@@ -25,9 +28,11 @@ export default async function AdminCommandesPage() {
     <div className="admin-page">
       <div className="admin-section-heading">
         <h1>Commandes</h1>
-        <Link href="/admin-r/nouvelle-commande" className="primary-button">
-          <Plus size={17} /> Nouvelle commande
-        </Link>
+        {can(staff, 'commandes', 'write') ? (
+          <Link href="/admin-r/nouvelle-commande" className="primary-button">
+            <Plus size={17} /> Nouvelle commande
+          </Link>
+        ) : null}
       </div>
 
       <div className="admin-stat-grid">

@@ -23,8 +23,12 @@ import { AffiliateCodeControls } from '@/components/admin/affiliate-code-control
 import { affiliateUrl, getAffiliateStats } from '@/lib/conseiller/affiliation'
 import { getAdvisorSnapshot } from '@/lib/conseiller/stats'
 import { todayInTunis } from '@/lib/conseiller/sales'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can, hasFlag } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage('conseillers')
   const { id } = await params
   if (!z.uuid().safeParse(id).success) return { title: 'Conseiller' }
   const advisor = await getAdvisorDetail(id)
@@ -36,6 +40,8 @@ export default async function ConseillerDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+  const staff = await requireStaffPage('conseillers')
+  const canWrite = can(staff, 'conseillers', 'write')
   const { id } = await params
 
   // Anything that isn't a uuid would only reach Postgres to fail its cast.
@@ -61,6 +67,7 @@ export default async function ConseillerDetailPage({
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/conseillers" className="back-link">
         <ArrowLeft size={16} /> Retour aux conseillers
       </Link>
@@ -77,7 +84,11 @@ export default async function ConseillerDetailPage({
             </span>
           </div>
         </div>
-        <AdvisorAccountControls advisorId={advisor.id} status={advisor.status} />
+        <AdvisorAccountControls
+          advisorId={advisor.id}
+          status={advisor.status}
+          canSendLinks={hasFlag(staff, 'access_links', 'conseillers', 'write')}
+        />
       </div>
 
       <div className="admin-detail-grid">
@@ -318,6 +329,7 @@ export default async function ConseillerDetailPage({
           </section>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

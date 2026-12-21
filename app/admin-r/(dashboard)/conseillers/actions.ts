@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireFlag, requireStaff } from '@/lib/admin/guard'
 import {
   acceptApplication,
   changeAdvisorGrade,
@@ -42,7 +42,15 @@ function revalidateAdvisor(advisorId?: string) {
 }
 
 const adminActor = async () => {
-  const admin = await requireAdmin()
+  const admin = await requireStaff('conseillers')
+  return { id: admin.id, role: 'admin' as const }
+}
+
+// Anything that mints a sign-in link for an advisor (new account,
+// accepted application, re-sent invitation, password reset) also needs
+// the access_links switch.
+const accessLinkActor = async () => {
+  const admin = await requireFlag('access_links', 'conseillers', 'write')
   return { id: admin.id, role: 'admin' as const }
 }
 
@@ -71,7 +79,7 @@ export async function createAdvisorAction(
   }
 
   try {
-    const actor = await adminActor()
+    const actor = await accessLinkActor()
     const { advisorId, ...access } = await createAdvisorAccount(
       { ...parsed.data, sponsorId: parsed.data.sponsorId || null },
       actor,
@@ -87,7 +95,7 @@ export async function createAdvisorAction(
 
 export async function resendInvitationAction(advisorId: string): Promise<AccessActionState> {
   try {
-    const access = await resendInvitation(advisorId, await adminActor())
+    const access = await resendInvitation(advisorId, await accessLinkActor())
     revalidateAdvisor(advisorId)
     return { success: true, access }
   } catch (error) {
@@ -97,7 +105,7 @@ export async function resendInvitationAction(advisorId: string): Promise<AccessA
 
 export async function sendPasswordResetAction(advisorId: string): Promise<AccessActionState> {
   try {
-    const access = await sendPasswordReset(advisorId, await adminActor())
+    const access = await sendPasswordReset(advisorId, await accessLinkActor())
     revalidateAdvisor(advisorId)
     return { success: true, access }
   } catch (error) {
@@ -221,7 +229,7 @@ export async function acceptApplicationAction(
       gradeId.data,
       matricule.data,
       cin.data,
-      await adminActor(),
+      await accessLinkActor(),
     )
     revalidatePath('/admin-r/conseillers/candidatures')
     revalidateAdvisor(advisorId)
