@@ -1,9 +1,11 @@
 import { listSales } from '@/lib/conseiller/sales'
 import { SalesTable } from '@/components/conseiller/sales-table'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Bons de commande' }
 
 export default async function BonsDeCommandePage() {
+  await requireStaffPage('bons_de_commande')
   // Drafts are the advisor's private work and never listed here.
   const sales = await listSales()
   const toInvoice = sales.filter((sale) => sale.saleStatus === 'a_facturer').length

@@ -2,11 +2,13 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { listShopClients } from '@/lib/admin/clients'
 import { OrderClientPicker, type PickerClient } from '@/components/admin/order-client-picker'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouvelle commande' }
 
 /** First step of an order entered by the admin: choosing the client. */
 export default async function NouvelleCommandePage() {
+  await requireStaffPage('commandes', 'write')
   const clients: PickerClient[] = (await listShopClients()).map((client) => ({
     id: client.id,
     name: client.name,

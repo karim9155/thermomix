@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireFlag } from '@/lib/admin/guard'
 import { monthFromParam, periodCsv } from '@/lib/conseiller/remuneration'
 
 export const dynamic = 'force-dynamic'
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 /** The month's payroll as a CSV download (G14). Admin only. */
 export async function GET(_request: Request, { params }: { params: Promise<{ mois: string }> }) {
   try {
-    await requireAdmin()
+    await requireFlag('exports', 'remuneration', 'read')
   } catch {
     return NextResponse.json({ error: 'Accès refusé.' }, { status: 403 })
   }

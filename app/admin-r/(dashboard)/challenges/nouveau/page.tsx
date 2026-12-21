@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { ChallengeForm } from '@/components/admin/challenge-form'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouveau challenge' }
 
-export default function NouveauChallengePage() {
+export default async function NouveauChallengePage() {
+  await requireStaffPage('challenges', 'write')
   return (
     <div className="admin-page advisor-narrow-page">
       <Link href="/admin-r/challenges" className="back-link">

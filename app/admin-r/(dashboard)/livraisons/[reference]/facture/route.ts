@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 const INVOICE_BUCKET = 'order-invoices'
@@ -17,7 +17,7 @@ export async function GET(
   const { reference } = await params
 
   try {
-    await requireAdmin()
+    await requireStaff('commandes', 'read')
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Non authentifié.' },

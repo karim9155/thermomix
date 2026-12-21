@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { EFFECT_FILTERS, listAllEffects } from '@/lib/admin/effects'
 import { EffectStatusBadge, formatDay } from '@/components/admin/effect-badge'
 import { formatPrice } from '@/lib/product-format'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Échéances' }
 
@@ -15,6 +16,7 @@ export default async function EcheancesPage({
 }: {
   searchParams: Promise<{ filtre?: string }>
 }) {
+  await requireStaffPage('echeances')
   const { filtre } = await searchParams
   const filter = EFFECT_FILTERS.find((item) => item.key === filtre) ?? EFFECT_FILTERS[0]
   const effects = await listAllEffects()

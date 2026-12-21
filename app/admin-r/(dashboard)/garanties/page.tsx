@@ -4,6 +4,7 @@ import { listWarranties } from '@/lib/admin/warranty'
 import type { WarrantyStatus } from '@/lib/admin/warranty-format'
 import { WarrantyBadge } from '@/components/admin/warranty-badge'
 import { formatDay } from '@/components/admin/effect-badge'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Garanties' }
 
@@ -29,6 +30,7 @@ export default async function GarantiesPage({
 }: {
   searchParams: Promise<{ q?: string; filtre?: string }>
 }) {
+  await requireStaffPage('garanties')
   const { q = '', filtre } = await searchParams
   const filter = FILTERS.find((item) => item.key === filtre) ?? FILTERS[0]
   const warranties = await listWarranties()

@@ -23,8 +23,12 @@ import {
   ChallengeStatusControls,
   CloseChallengePanel,
 } from '@/components/admin/challenge-admin-controls'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can, hasFlag } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  await requireStaffPage('challenges')
   const { id } = await params
   if (!z.uuid().safeParse(id).success) return { title: 'Challenge' }
   const challenge = await getChallenge(id)
@@ -32,6 +36,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function ChallengeAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  const staff = await requireStaffPage('challenges')
+  const canWrite = can(staff, 'challenges', 'write')
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
 
@@ -48,6 +54,7 @@ export default async function ChallengeAdminPage({ params }: { params: Promise<{
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/challenges" className="back-link">
         <ArrowLeft size={16} /> Retour aux challenges
       </Link>
@@ -64,7 +71,10 @@ export default async function ChallengeAdminPage({ params }: { params: Promise<{
             ) : null}
           </div>
         </div>
-        {!closed ? <ChallengeStatusControls challenge={challenge} /> : null}
+        {!closed ? <ChallengeStatusControls
+            challenge={challenge}
+            canDelete={hasFlag(staff, 'hard_delete', 'challenges', 'write')}
+          /> : null}
       </div>
 
       <div className="admin-detail-grid">
@@ -132,6 +142,7 @@ export default async function ChallengeAdminPage({ params }: { params: Promise<{
           </section>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

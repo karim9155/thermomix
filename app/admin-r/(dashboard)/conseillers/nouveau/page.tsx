@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { listAdvisors, listGrades } from '@/lib/conseiller/network'
 import { AdvisorCreateForm } from '@/components/admin/advisor-create-form'
+import { requireFlagPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouveau conseiller' }
 
 export default async function NouveauConseillerPage() {
+  await requireFlagPage('access_links', 'conseillers', 'write')
   const [grades, advisors] = await Promise.all([listGrades(), listAdvisors()])
 
   // A suspended advisor can't be anyone's sponsor-to-be; everyone else can,

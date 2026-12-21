@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import {
   cancelSale,
   invoiceSale,
@@ -24,7 +24,7 @@ function message(error: unknown): string {
 }
 
 async function adminActor() {
-  const admin = await requireAdmin()
+  const admin = await requireStaff('bons_de_commande')
   return { id: admin.id, role: 'admin' as const }
 }
 

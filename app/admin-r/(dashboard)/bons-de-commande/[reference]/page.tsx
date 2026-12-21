@@ -14,8 +14,12 @@ import { InstallmentsAdmin } from '@/components/admin/installments-admin'
 import { RecalculateCommissionButton } from '@/components/admin/remuneration-controls'
 import { CommissionLines } from '@/components/conseiller/commission-lines'
 import { listEntries } from '@/lib/conseiller/remuneration'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export async function generateMetadata({ params }: { params: Promise<{ reference: string }> }) {
+  await requireStaffPage('bons_de_commande')
   const { reference } = await params
   return { title: reference }
 }
@@ -25,6 +29,8 @@ export default async function BonDeCommandePage({
 }: {
   params: Promise<{ reference: string }>
 }) {
+  const staff = await requireStaffPage('bons_de_commande')
+  const canWrite = can(staff, 'bons_de_commande', 'write')
   const { reference } = await params
   const sale = await getSale(reference)
   if (!sale) notFound()
@@ -53,6 +59,7 @@ export default async function BonDeCommandePage({
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/bons-de-commande" className="back-link">
         <ArrowLeft size={16} /> Retour aux bons de commande
       </Link>
@@ -192,6 +199,7 @@ export default async function BonDeCommandePage({
           </section>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

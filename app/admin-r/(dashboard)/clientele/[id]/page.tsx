@@ -7,6 +7,9 @@ import { SEXE_LABELS } from '@/lib/conseiller/format'
 import { DeliveryStatusBadge, PaymentStatusBadge } from '@/components/admin/badges'
 import { ClientAdvisorControl } from '@/components/admin/client-advisor-control'
 import { formatPrice } from '@/lib/product-format'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { can } from '@/lib/admin/permissions'
+import { WriteArea } from '@/components/admin/write-area'
 
 export const metadata = { title: 'Client' }
 
@@ -23,6 +26,8 @@ export default async function ClientDetailPage({
   params: Promise<{ id: string }>
   searchParams: Promise<{ vente?: string }>
 }) {
+  const staff = await requireStaffPage('clients')
+  const canWrite = can(staff, 'clients', 'write')
   const [{ id }, { vente }] = await Promise.all([params, searchParams])
   const [client, advisors] = await Promise.all([getShopClient(decodeURIComponent(id)), listAdvisors()])
 
@@ -50,6 +55,7 @@ export default async function ClientDetailPage({
 
   return (
     <div className="admin-page">
+      <WriteArea allowed={canWrite}>
       <Link href="/admin-r/clientele" className="back-link">
         <ArrowLeft size={16} /> Retour aux clients
       </Link>
@@ -77,15 +83,19 @@ export default async function ClientDetailPage({
           ) : null}
         </h1>
         <div className="client-heading-actions">
-          <Link href={`/admin-r/devis/nouveau?client=${client.id}`} className="outline-button">
-            <FileSignature size={16} /> Nouveau devis
-          </Link>
-          <Link
-            href={`/admin-r/clientele/nouvelle-vente?client=${client.id}`}
-            className="primary-button"
-          >
-            <ShoppingBag size={16} /> Nouvelle vente
-          </Link>
+          {can(staff, 'devis', 'write') ? (
+            <Link href={`/admin-r/devis/nouveau?client=${client.id}`} className="outline-button">
+              <FileSignature size={16} /> Nouveau devis
+            </Link>
+          ) : null}
+          {can(staff, 'commandes', 'write') ? (
+            <Link
+              href={`/admin-r/clientele/nouvelle-vente?client=${client.id}`}
+              className="primary-button"
+            >
+              <ShoppingBag size={16} /> Nouvelle vente
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -302,6 +312,7 @@ export default async function ClientDetailPage({
           </section>
         </aside>
       </div>
+      </WriteArea>
     </div>
   )
 }

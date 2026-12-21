@@ -4,6 +4,7 @@ import { todayInTunis } from '@/lib/conseiller/sales'
 import { formatMonth } from '@/lib/conseiller/format'
 import { WorkshopCalendar } from '@/components/admin/workshop-calendar'
 import { WorkshopsTable, formatPercent } from '@/components/conseiller/workshop-display'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Ateliers' }
 
@@ -12,6 +13,7 @@ export default async function AteliersPage({
 }: {
   searchParams: Promise<{ mois?: string }>
 }) {
+  await requireStaffPage('ateliers')
   const { mois } = await searchParams
   const today = todayInTunis()
   const month = mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(mois) ? mois : today.slice(0, 7)

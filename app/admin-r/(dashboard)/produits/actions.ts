@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireFlag, requireStaff } from '@/lib/admin/guard'
 import { productFormSchema, type ProductFormValues } from '@/lib/admin/product-schema'
 import {
   createProduct,
@@ -45,7 +45,7 @@ async function revalidateProductImagePaths(sku: string) {
 
 export async function createProductAction(values: ProductFormValues): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     const parsed = productFormSchema.safeParse(values)
     if (!parsed.success) {
       return { error: 'Le formulaire contient des erreurs.' }
@@ -66,7 +66,7 @@ export async function updateProductAction(
   values: ProductFormValues,
 ): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     const parsed = productFormSchema.safeParse(values)
     if (!parsed.success) {
       return { error: 'Le formulaire contient des erreurs.' }
@@ -95,7 +95,7 @@ export async function setArchivedAction(
   archived: boolean,
 ): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     await setProductArchived(sku, archived)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -108,7 +108,7 @@ export async function setArchivedAction(
 
 export async function hardDeleteProductAction(sku: string, slug: string): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireFlag('hard_delete', 'produits', 'write')
     await hardDeleteProduct(sku)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -123,7 +123,7 @@ export type UploadImageState = { error?: string; success?: boolean }
 
 export async function uploadProductImageAction(formData: FormData): Promise<UploadImageState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     const productId = String(formData.get('productId') ?? '')
     const sku = String(formData.get('sku') ?? '')
     const file = formData.get('file')
@@ -146,7 +146,7 @@ export async function deleteProductImageAction(
   sku: string,
 ): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     await deleteProductImage(imageId)
     await revalidateProductImagePaths(sku)
   } catch (error) {
@@ -162,7 +162,7 @@ export async function reorderProductImagesAction(
   sku: string,
 ): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     await reorderProductImages(productId, orderedImageIds)
     await revalidateProductImagePaths(sku)
   } catch (error) {
@@ -194,7 +194,7 @@ export async function addUnitsAction(
 
   let result: AddUnitsState['result']
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     result = await addUnits(sku, serials, receivedAt || null)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -206,7 +206,7 @@ export async function addUnitsAction(
 
 export async function deleteUnitAction(sku: string, unitId: string): Promise<ActionState> {
   try {
-    await requireAdmin()
+    await requireStaff('produits')
     await deleteUnit(unitId)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }

@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import {
   updateDeliveryStatus,
   updateEstimatedDelivery,
@@ -27,7 +27,7 @@ export async function updateDeliveryStatusAction(
   newStatus: DeliveryStatus,
 ): Promise<UpdateDeliveryStatusState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await updateDeliveryStatus(reference, newStatus, admin.id)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -49,7 +49,7 @@ export async function updatePaymentStatusAction(
   paid: boolean,
 ): Promise<UpdatePaymentStatusState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await updatePaymentStatus(reference, paid, admin.id)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -72,7 +72,7 @@ export async function uploadOrderInvoiceAction(
   formData: FormData,
 ): Promise<UploadOrderInvoiceState> {
   try {
-    await requireAdmin()
+    await requireStaff('commandes')
 
     const file = formData.get('file')
     if (!(file instanceof File) || file.size === 0) {
@@ -101,7 +101,7 @@ export async function updateEstimatedDeliveryAction(
   estimatedDelivery: string,
 ): Promise<UpdateEstimatedDeliveryState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await updateEstimatedDelivery(reference, estimatedDelivery, admin.id)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -125,7 +125,7 @@ export async function reassignOrderAdvisorAction(
   }
 
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await reassignWebOrder(reference, advisorId || null, { id: admin.id, role: 'admin' })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -163,7 +163,7 @@ function revalidateSerialPaths(reference: string) {
 export async function assignUnitAction(reference: string, unitId: string): Promise<SerialState> {
   if (!z.uuid().safeParse(unitId).success) return { error: 'Numéro invalide.' }
   try {
-    await requireAdmin()
+    await requireStaff('commandes')
     await assignUnit(await orderIdFor(reference), unitId)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -176,7 +176,7 @@ export async function assignUnitAction(reference: string, unitId: string): Promi
 export async function releaseUnitAction(reference: string, unitId: string): Promise<SerialState> {
   if (!z.uuid().safeParse(unitId).success) return { error: 'Numéro invalide.' }
   try {
-    await requireAdmin()
+    await requireStaff('commandes')
     await releaseUnit(await orderIdFor(reference), unitId)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -199,7 +199,7 @@ export async function generateInvoiceAction(
 ): Promise<GenerateInvoiceState> {
   let number: string
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     const discount = z.number().min(0).max(1_000_000).parse(discountTTC)
     // Millimes at most, like every amount on the invoice.
     const invoice = await issueInvoice(reference, Math.round(discount * 1000) / 1000, admin.id)
@@ -223,7 +223,7 @@ export async function setInstallationAction(
   input: InstallationInput | null,
 ): Promise<InstallationState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await setInstallation(reference, input, admin.id)
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
@@ -243,7 +243,7 @@ export type PaymentState = { error?: string; success?: boolean }
 
 export async function recordPaymentAction(reference: string, input: PaymentInput): Promise<PaymentState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await recordPayment(reference, input, admin.id)
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
@@ -257,7 +257,7 @@ export async function recordPaymentAction(reference: string, input: PaymentInput
 
 export async function cancelPaymentAction(reference: string, paymentId: string, reason: string): Promise<PaymentState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await cancelPayment(reference, paymentId, reason, admin.id)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -280,7 +280,7 @@ function revalidateEffects(reference: string) {
 
 export async function cashEffectAction(reference: string, effectId: string, paidOn: string): Promise<PaymentState> {
   try {
-    const admin = await requireAdmin()
+    const admin = await requireStaff('commandes')
     await cashEffect(reference, effectId, paidOn, admin.id)
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
@@ -292,7 +292,7 @@ export async function cashEffectAction(reference: string, effectId: string, paid
 
 export async function setEffectRejectedAction(reference: string, effectId: string, note: string | null): Promise<PaymentState> {
   try {
-    await requireAdmin()
+    await requireStaff('commandes')
     await setEffectRejected(reference, effectId, note)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }

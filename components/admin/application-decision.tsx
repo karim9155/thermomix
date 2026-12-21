@@ -18,11 +18,14 @@ export function ApplicationDecision({
   applicationId,
   grades,
   cin,
+  canAccept = true,
 }: {
   applicationId: string
   grades: Grade[]
   /** From the application; null when it predates the CIN field. */
   cin: string | null
+  /** Accepting mints a sign-in link: needs the access_links switch. */
+  canAccept?: boolean
 }) {
   const [mode, setMode] = useState<'idle' | 'accept' | 'refuse'>('idle')
   const [acceptState, acceptAction, accepting] = useActionState(
@@ -96,9 +99,11 @@ export function ApplicationDecision({
 
   return (
     <div className="advisor-inline-form">
-      <button type="button" className="primary-button" onClick={() => setMode('accept')}>
-        Accepter
-      </button>
+      {canAccept ? (
+        <button type="button" className="primary-button" onClick={() => setMode('accept')}>
+          Accepter
+        </button>
+      ) : null}
       <button type="button" className="outline-button" onClick={() => setMode('refuse')}>
         Refuser
       </button>

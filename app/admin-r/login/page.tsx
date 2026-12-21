@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/admin-auth'
+import { getStaff, homeHrefFor } from '@/lib/admin/guard'
 import { LoginForm } from '@/components/admin/login-form'
 
 export const dynamic = 'force-dynamic'
@@ -12,22 +12,12 @@ export const metadata: Metadata = {
 }
 
 export default async function AdminLoginPage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (user) {
-    const { data: adminRow } = await supabase
-      .from('admin_users')
-      .select('user_id')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (adminRow) {
-      redirect('/admin-r')
-    }
-  }
+  // Only an ACTIVE member is sent on into the dashboard. A suspended one
+  // must see the form: the dashboard would send them straight back here,
+  // and redirecting both ways would loop.
+  const staff = await getStaff()
+  if (staff?.status === 'actif') redirect(homeHrefFor(staff))
+  if (staff?.status === 'invite') redirect('/admin-r/mot-de-passe')
 
   return (
     <div className="admin-login-page">

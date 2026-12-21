@@ -18,9 +18,12 @@ import type { AdvisorStatus } from '@/lib/conseiller/format'
 export function AdvisorAccountControls({
   advisorId,
   status,
+  canSendLinks = true,
 }: {
   advisorId: string
   status: AdvisorStatus
+  /** Resending an invitation or a reset link needs the access_links switch. */
+  canSendLinks?: boolean
 }) {
   const [pending, startTransition] = useTransition()
   const [confirmSuspend, setConfirmSuspend] = useState(false)
@@ -60,7 +63,7 @@ export function AdvisorAccountControls({
         </div>
       ) : (
         <div className="advisor-control-buttons">
-          {status === 'invite' ? (
+          {status === 'invite' && canSendLinks ? (
             <button
               type="button"
               className="outline-button"
@@ -71,7 +74,7 @@ export function AdvisorAccountControls({
             </button>
           ) : null}
 
-          {status === 'actif' ? (
+          {status === 'actif' && canSendLinks ? (
             <button
               type="button"
               className="outline-button"

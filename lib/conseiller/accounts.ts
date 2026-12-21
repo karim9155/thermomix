@@ -3,12 +3,16 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { logActivity, type ActorRole } from '@/lib/conseiller/activity'
 import { sendAdvisorAccessEmail, type AccessEmailKind } from '@/lib/conseiller/email'
 import type { AdvisorStatus } from '@/lib/conseiller/format'
+import { isStaffEmail } from '@/lib/admin/staff'
 
 // Every function here writes through the service-role client and trusts
 // its caller to have run requireAdmin() or requireAdvisor() first. None of
 // them is exported to the browser: they are called from Server Actions.
 
 type Actor = { id: string; role: ActorRole }
+
+const STAFF_EMAIL =
+  "Cet email appartient à un membre de l'équipe d'administration : il ne peut pas devenir conseiller."
 
 export type AccessLinkResult = {
   /** One-time link to /conseiller/activation. Shown to the admin so it can
@@ -74,6 +78,19 @@ async function issueAccessLink(input: {
   kind: AccessEmailKind
 }): Promise<AccessLinkResult> {
   const supabase = createAdminClient()
+
+  // Every advisor link goes through here. A link for a login that is also
+  // on the staff team would hand whoever manages advisors a way into the
+  // dashboard, so it is refused whatever the advisor row says.
+  const { data: userId } = await supabase.rpc('auth_user_id_by_email', { p_email: input.email })
+  if (userId) {
+    const { data: staffRow } = await supabase
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', userId as string)
+      .maybeSingle()
+    if (staffRow) throw new Error(STAFF_EMAIL)
+  }
 
   let tokenHash: string | undefined
   let type: 'invite' | 'recovery' = 'recovery'
@@ -168,6 +185,10 @@ export async function createAdvisorAccount(
     throw new Error('Un conseiller existe déjà avec cet email.')
   }
 
+  // Checked by email up front too, so the message comes before anything
+  // else is validated (the user_id check below is the authoritative one).
+  if (await isStaffEmail(email)) throw new Error(STAFF_EMAIL)
+
   // Checked before the auth user is created: a matricule already in use
   // is the admin's most likely mistake, and catching it here means no
   // login gets created and deleted again just to report it.
@@ -191,6 +212,18 @@ export async function createAdvisorAccount(
 
   let userId = existingUserId as string | null
   let createdAuthUser = false
+
+  // A staff member's account never becomes an advisor: whoever manages
+  // advisors must not be able to mint sign-in links for a staff login
+  // (and the reverse is refused in lib/admin/staff.ts).
+  if (userId) {
+    const { data: staffRow } = await supabase
+      .from('admin_users')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (staffRow) throw new Error(STAFF_EMAIL)
+  }
 
   if (!userId) {
     const { data, error } = await supabase.auth.admin.createUser({

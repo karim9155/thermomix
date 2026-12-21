@@ -2,19 +2,24 @@ import Link from 'next/link'
 import { Activity, ArrowUpCircle, Award, Inbox, Network, UserPlus } from 'lucide-react'
 import { countPendingApplications, listAdvisors } from '@/lib/conseiller/network'
 import { AdvisorsTable } from '@/components/admin/advisors-table'
+import { requireStaffPage } from '@/lib/admin/guard'
+import { hasFlag } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Conseillers' }
 
 export default async function ConseillersPage() {
+  const staff = await requireStaffPage('conseillers')
   const [advisors, pending] = await Promise.all([listAdvisors(), countPendingApplications()])
 
   return (
     <div className="admin-page">
       <div className="admin-section-heading">
         <h1>Conseillers</h1>
-        <Link href="/admin-r/conseillers/nouveau" className="primary-button">
-          <UserPlus size={17} /> Nouveau conseiller
-        </Link>
+        {hasFlag(staff, 'access_links', 'conseillers', 'write') ? (
+          <Link href="/admin-r/conseillers/nouveau" className="primary-button">
+            <UserPlus size={17} /> Nouveau conseiller
+          </Link>
+        ) : null}
       </div>
 
       <nav className="advisor-subnav">

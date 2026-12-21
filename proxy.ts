@@ -33,10 +33,12 @@ import { createMiddlewareClient } from '@/lib/supabase/middleware'
 
 // Public entry points inside otherwise-protected areas.
 //
-// /conseiller/activation is where an invitation or reset link lands: the
-// visitor has no session yet, the page creates one.
+// /conseiller/activation and /admin-r/activation are where an invitation
+// or reset link lands: the visitor has no session yet, the page creates
+// one.
 const PUBLIC_PATHS = new Set([
   '/admin-r/login',
+  '/admin-r/activation',
   '/conseiller/connexion',
   '/conseiller/activation',
 ])

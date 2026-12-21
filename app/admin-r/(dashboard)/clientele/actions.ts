@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z, ZodError } from 'zod'
-import { requireAdmin } from '@/lib/admin/guard'
+import { requireStaff } from '@/lib/admin/guard'
 import { createShopSale, type ShopSaleInput } from '@/lib/admin/shop-sales'
 import { clientIdForOrder, getShopClient } from '@/lib/admin/clients'
 import { reassignClient } from '@/lib/conseiller/clients'
@@ -18,7 +18,8 @@ export type ShopSaleState = { error?: string }
 export async function createShopSaleAction(input: ShopSaleInput): Promise<ShopSaleState> {
   let reference: string
   try {
-    const admin = await requireAdmin()
+    // A shop sale is an order: it needs write on Commandes, not Clients.
+    const admin = await requireStaff('commandes')
     reference = await createShopSale(input, admin.id)
   } catch (error) {
     if (error instanceof ZodError) {
@@ -60,8 +61,8 @@ export async function reassignClientAdvisorAction(
   if (!z.uuid().safeParse(advisorId).success) return { error: 'Conseiller invalide.' }
 
   try {
-    const admin = await requireAdmin()
-    const actor = { id: admin.id, role: 'admin' as const }
+    const admin = await requireStaff('clients')
+    const actor ={ id: admin.id, role: 'admin' as const }
 
     const client = await getShopClient(clientId)
     if (!client || 'redirectTo' in client) return { error: 'Client introuvable.' }

@@ -5,6 +5,7 @@ import { listProductsAdmin } from '@/lib/admin/products'
 import { DEFAULT_VALIDITY_DAYS } from '@/lib/invoice/devis'
 import { DevisForm } from '@/components/admin/devis-form'
 import type { ShopSaleClient } from '@/components/admin/shop-sale-form'
+import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouveau devis' }
 
@@ -14,6 +15,7 @@ export default async function NouveauDevisPage({
 }: {
   searchParams: Promise<{ client?: string }>
 }) {
+  await requireStaffPage('devis', 'write')
   const { client: clientParam } = await searchParams
 
   const [products, found] = await Promise.all([

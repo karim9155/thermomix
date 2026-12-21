@@ -5493,3 +5493,93 @@ li.ranking-me {
 .order-client-list li:first-child a { border-top: 0; }
 .order-client-list a:hover { background: #f6f8f7; }
 .order-client-list .admin-muted { font-size: 12.5px; }
+
+/* ---------- Équipe (staff roles & access grid) ---------- */
+.staff-form-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.staff-access {
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+  min-width: 0;
+}
+.staff-access:disabled {
+  opacity: 0.6;
+}
+.staff-access h2 {
+  margin: 24px 0 8px;
+}
+.staff-access-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.staff-access-heading h2 {
+  margin: 0;
+}
+.staff-access-table td:not(:first-child),
+.staff-access-table th:not(:first-child) {
+  text-align: center;
+  width: 110px;
+}
+.staff-flags {
+  display: grid;
+  gap: 12px;
+}
+.staff-flag {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.staff-flag input {
+  margin-top: 3px;
+}
+.staff-flag span {
+  display: grid;
+  gap: 2px;
+}
+.staff-flag small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.staff-member-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -16px 0 24px;
+}
+.staff-reauth {
+  margin-bottom: 24px;
+}
+
+/* Read-only view of a detail page (components/admin/write-area.tsx). */
+.admin-readonly {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.admin-readonly button:disabled,
+.admin-readonly input:disabled,
+.admin-readonly select:disabled,
+.admin-readonly textarea:disabled {
+  cursor: not-allowed;
+}
+.admin-readonly-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--white, #fff);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 0 0 20px;
+}
