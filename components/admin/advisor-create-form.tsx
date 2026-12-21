@@ -58,20 +58,18 @@ export function AdvisorCreateForm({
           <input type="tel" name="telephone" required placeholder="+216 XX XXX XXX" />
         </label>
         <label>
-          Matricule
+          Matricule / matricule fiscal
           {/*
-            inputMode numeric rather than type="number": this is an
-            identifier, so the spinner and scroll-to-change of a number
-            field are wrong, and a leading zero must survive.
+            Text, not type="number": an 8-digit code keeps its leading
+            zero, and a company's MF has letters and slashes. The format
+            is checked on the server (matriculeField).
           */}
           <input
             name="matricule"
             required
-            inputMode="numeric"
-            pattern="[0-9]{8}"
-            maxLength={8}
-            placeholder="8 chiffres"
-            title="8 chiffres"
+            maxLength={20}
+            placeholder="8 chiffres ou ex. 1922072D/B/M/000"
+            title="8 chiffres ou matricule fiscal (ex. 1922072D/B/M/000)"
           />
         </label>
         <label>
@@ -84,6 +82,33 @@ export function AdvisorCreateForm({
             maxLength={8}
             placeholder="8 chiffres"
             title="8 chiffres"
+          />
+        </label>
+        <label className="wide">
+          Adresse (rue)
+          <input
+            name="adresse"
+            required
+            maxLength={200}
+            autoComplete="street-address"
+            placeholder="Ex. RDC de l'immeuble Villa Jade, C3 avenue du Stade"
+          />
+        </label>
+        <label>
+          Ville
+          <input name="ville" required maxLength={80} autoComplete="address-level2" placeholder="Ex. La Marsa" />
+        </label>
+        <label>
+          Code postal
+          <input
+            name="codePostal"
+            required
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            maxLength={4}
+            autoComplete="postal-code"
+            placeholder="4 chiffres"
+            title="4 chiffres"
           />
         </label>
         <label>

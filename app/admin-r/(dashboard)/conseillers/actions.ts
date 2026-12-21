@@ -69,6 +69,9 @@ export async function createAdvisorAction(
     telephone: formData.get('telephone'),
     matricule: formData.get('matricule'),
     cin: formData.get('cin'),
+    adresse: formData.get('adresse'),
+    ville: formData.get('ville'),
+    codePostal: formData.get('codePostal'),
     region: formData.get('region'),
     gradeId: formData.get('gradeId'),
     sponsorId: formData.get('sponsorId') ?? '',
@@ -136,6 +139,9 @@ export async function updateAdvisorAction(
     nom: formData.get('nom'),
     telephone: formData.get('telephone'),
     cin: formData.get('cin') ?? '',
+    adresse: formData.get('adresse') ?? '',
+    ville: formData.get('ville') ?? '',
+    codePostal: formData.get('codePostal') ?? '',
     region: formData.get('region'),
   })
 

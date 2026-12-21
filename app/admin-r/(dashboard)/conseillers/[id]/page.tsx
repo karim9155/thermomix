@@ -176,6 +176,22 @@ export default async function ConseillerDetailPage({
                 </dd>
               </div>
               <div>
+                <dt>Adresse</dt>
+                <dd>
+                  {advisor.adresse || advisor.ville || advisor.codePostal ? (
+                    <>
+                      {advisor.adresse}
+                      {advisor.adresse ? <br /> : null}
+                      {[advisor.codePostal, advisor.ville].filter(Boolean).join(' ')}
+                      {advisor.codePostal || advisor.ville ? ', ' : ''}
+                      {advisor.region}
+                    </>
+                  ) : (
+                    <span className="admin-badge badge-amber">À compléter</span>
+                  )}
+                </dd>
+              </div>
+              <div>
                 <dt>Email</dt>
                 <dd>
                   <a href={`mailto:${advisor.email}`}>{advisor.email}</a>
@@ -224,6 +240,9 @@ export default async function ConseillerDetailPage({
                 nom: advisor.nom,
                 telephone: advisor.telephone,
                 cin: advisor.cin,
+                adresse: advisor.adresse,
+                ville: advisor.ville,
+                codePostal: advisor.codePostal,
                 region: advisor.region,
               }}
             />

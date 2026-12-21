@@ -18,6 +18,10 @@ export type AdvisorListItem = {
   matricule: string
   /** National ID card number; null for advisors created before migration 0021. */
   cin: string | null
+  /** Postal address (migration 0035); null for advisors created before it. */
+  adresse: string | null
+  ville: string | null
+  codePostal: string | null
   prenom: string
   nom: string
   email: string
@@ -37,6 +41,9 @@ type AdvisorRow = {
   user_id: string
   matricule: string
   cin: string | null
+  adresse: string | null
+  ville: string | null
+  code_postal: string | null
   prenom: string
   nom: string
   email: string
@@ -51,7 +58,7 @@ type AdvisorRow = {
 }
 
 const ADVISOR_SELECT = `
-  user_id, matricule, cin, prenom, nom, email, telephone, region, status, grade_id, sponsor_id,
+  user_id, matricule, cin, adresse, ville, code_postal, prenom, nom, email, telephone, region, status, grade_id, sponsor_id,
   affiliate_code, created_at,
   grades ( name )
 `
@@ -97,6 +104,9 @@ export const listAdvisors = cache(async (): Promise<AdvisorListItem[]> => {
       id: row.user_id,
       matricule: row.matricule,
       cin: row.cin ?? null,
+      adresse: row.adresse ?? null,
+      ville: row.ville ?? null,
+      codePostal: row.code_postal ?? null,
       prenom: row.prenom,
       nom: row.nom,
       email: row.email,

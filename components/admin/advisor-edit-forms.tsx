@@ -23,7 +23,16 @@ export function AdvisorIdentityForm({
   values,
 }: {
   advisorId: string
-  values: { prenom: string; nom: string; telephone: string; cin: string | null; region: string }
+  values: {
+    prenom: string
+    nom: string
+    telephone: string
+    cin: string | null
+    adresse: string | null
+    ville: string | null
+    codePostal: string | null
+    region: string
+  }
 }) {
   const [state, formAction, pending] = useActionState(
     updateAdvisorAction.bind(null, advisorId),
@@ -59,6 +68,33 @@ export function AdvisorIdentityForm({
             maxLength={8}
             placeholder={values.cin === null ? 'À compléter (8 chiffres)' : '8 chiffres'}
             title="8 chiffres"
+          />
+        </label>
+        <label className="wide">
+          Adresse (rue)
+          <input
+            name="adresse"
+            defaultValue={values.adresse ?? ''}
+            maxLength={200}
+            autoComplete="street-address"
+            placeholder={values.adresse === null ? 'À compléter' : undefined}
+          />
+        </label>
+        <label>
+          Ville
+          <input name="ville" defaultValue={values.ville ?? ''} maxLength={80} autoComplete="address-level2" />
+        </label>
+        <label>
+          Code postal
+          <input
+            name="codePostal"
+            defaultValue={values.codePostal ?? ''}
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            maxLength={4}
+            autoComplete="postal-code"
+            placeholder="4 chiffres"
+            title="4 chiffres"
           />
         </label>
         <label>

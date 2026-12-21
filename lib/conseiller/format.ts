@@ -136,14 +136,22 @@ const regionField = z.enum(REGIONS as [string, ...string[]], {
 })
 
 /**
- * The advisor's matricule: exactly 8 digits, chosen by the admin and
- * fixed for life (migration 0020). Kept as a string so a leading zero
- * survives — it identifies an advisor, it is not a number to count with.
+ * The advisor's matricule, chosen by the admin and fixed for life
+ * (migration 0020): an 8-digit code or, for an advisor that is a
+ * company, its matricule fiscal such as '1922072D/B/M/000' (migration
+ * 0035). A string so a leading zero survives; upper-cased so the same MF
+ * typed in lower case is still caught as a duplicate.
  */
 export const matriculeField = z
   .string()
   .trim()
-  .regex(/^[0-9]{8}$/, 'Le matricule doit comporter exactement 8 chiffres.')
+  .transform((value) => value.toUpperCase().replace(/\s+/g, ' '))
+  .refine((value) => /^[0-9A-Z/. -]{7,20}$/.test(value), {
+    message: 'Matricule invalide : 8 chiffres ou matricule fiscal (ex. 1922072D/B/M/000).',
+  })
+  .refine((value) => !/^[0-9]+$/.test(value) || value.length === 8, {
+    message: 'Un matricule uniquement numérique doit comporter exactement 8 chiffres.',
+  })
 
 /**
  * National identity card number (CIN): exactly 8 digits (migration
@@ -170,6 +178,21 @@ export const cinMfField = z
     message: 'Le numéro de CIN doit comporter exactement 8 chiffres.',
   })
 
+/** Street line of the postal address (migration 0035). */
+const adresseField = z
+  .string()
+  .trim()
+  .min(1, "L'adresse (rue) est obligatoire.")
+  .max(200, 'Adresse trop longue.')
+
+const villeField = z.string().trim().min(1, 'La ville est obligatoire.').max(80, 'Ville trop longue.')
+
+/** Tunisian postcode: 4 digits. */
+const codePostalField = z
+  .string()
+  .trim()
+  .regex(/^[0-9]{4}$/, 'Le code postal doit comporter 4 chiffres.')
+
 /** Admin: create an advisor directly (A1). No sponsor = founding advisor. */
 export const createAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
@@ -178,6 +201,9 @@ export const createAdvisorSchema = z.object({
   telephone: phoneField,
   matricule: matriculeField,
   cin: cinField,
+  adresse: adresseField,
+  ville: villeField,
+  codePostal: codePostalField,
   region: regionField,
   gradeId: z.uuid('Veuillez choisir un grade.'),
   sponsorId: z.uuid().optional().or(z.literal('')),
@@ -186,13 +212,17 @@ export const createAdvisorSchema = z.object({
 /**
  * Admin: edit identity and region (A5 from the admin side, B9). The CIN
  * may be left empty here only because advisors created before migration
- * 0021 have none yet; '' leaves it unset.
+ * 0021 have none yet; '' leaves it unset. The address is optional for
+ * the same reason (migration 0035).
  */
 export const updateAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
   nom: nameField('Nom'),
   telephone: phoneField,
   cin: cinField.or(z.literal('')),
+  adresse: adresseField.or(z.literal('')),
+  ville: villeField.or(z.literal('')),
+  codePostal: codePostalField.or(z.literal('')),
   region: regionField,
 })
 

@@ -54,11 +54,10 @@ export function ApplicationDecision({
         <input
           name="matricule"
           required
-          inputMode="numeric"
-          pattern="[0-9]{8}"
-          maxLength={8}
-          placeholder="Matricule (8 chiffres)"
-          title="8 chiffres"
+          maxLength={20}
+          placeholder="Matricule ou MF"
+          title="8 chiffres ou matricule fiscal (ex. 1922072D/B/M/000)"
+          aria-label="Matricule"
         />
         <input
           name="cin"

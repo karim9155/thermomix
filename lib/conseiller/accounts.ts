@@ -151,10 +151,14 @@ export type CreateAdvisorInput = {
   nom: string
   email: string
   telephone: string
-  /** 8 digits, chosen by the admin; unique and never changed afterwards. */
+  /** 8 digits or a matricule fiscal, chosen by the admin; unique and never changed afterwards. */
   matricule: string
   /** National ID card number, 8 digits; unique across advisors. */
   cin: string
+  /** Postal address (migration 0035). Not collected on recruit applications, hence optional. */
+  adresse?: string
+  ville?: string
+  codePostal?: string
   region: string
   gradeId: string
   sponsorId: string | null
@@ -252,6 +256,9 @@ export async function createAdvisorAccount(
       telephone: input.telephone,
       matricule: input.matricule,
       cin: input.cin,
+      adresse: input.adresse || null,
+      ville: input.ville || null,
+      code_postal: input.codePostal || null,
       region: input.region,
       grade_id: input.gradeId,
       sponsor_id: input.sponsorId,
@@ -426,16 +433,29 @@ export async function setAdvisorSuspended(
 /** Identity and region (A5 from the admin side, B9). */
 export async function updateAdvisorIdentity(
   advisorId: string,
-  values: { prenom: string; nom: string; telephone: string; region?: string; cin?: string },
+  values: {
+    prenom: string
+    nom: string
+    telephone: string
+    region?: string
+    cin?: string
+    adresse?: string
+    ville?: string
+    codePostal?: string
+  },
   actor: Actor,
 ): Promise<void> {
   const row = await getAccountRow(advisorId)
   const supabase = createAdminClient()
 
   // An empty CIN leaves the stored one alone: the field is optional only
-  // for advisors who predate it, never a way to erase one.
-  const { cin, ...rest } = values
-  const update: Record<string, string> = { ...rest }
+  // for advisors who predate it, never a way to erase one. The address
+  // can be cleared ('' is stored as null).
+  const { cin, adresse, ville, codePostal, ...rest } = values
+  const update: Record<string, string | null> = { ...rest }
+  if (adresse !== undefined) update.adresse = adresse || null
+  if (ville !== undefined) update.ville = ville || null
+  if (codePostal !== undefined) update.code_postal = codePostal || null
   if (cin) {
     await assertCinFree(cin, advisorId)
     update.cin = cin
