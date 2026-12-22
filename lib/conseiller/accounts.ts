@@ -351,7 +351,7 @@ async function getAccountRow(advisorId: string) {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('advisors')
-    .select('user_id, email, prenom, status, activated_at, grade_id, sponsor_id, region')
+    .select('user_id, email, prenom, status, activated_at, grade_id, sponsor_id, region, rib')
     .eq('user_id', advisorId)
     .maybeSingle()
 
@@ -442,6 +442,11 @@ export async function updateAdvisorIdentity(
     adresse?: string
     ville?: string
     codePostal?: string
+    patente?: string
+    mf?: string
+    rne?: string
+    rib?: string
+    banque?: string
   },
   actor: Actor,
 ): Promise<void> {
@@ -450,12 +455,15 @@ export async function updateAdvisorIdentity(
 
   // An empty CIN leaves the stored one alone: the field is optional only
   // for advisors who predate it, never a way to erase one. The address
-  // can be cleared ('' is stored as null).
-  const { cin, adresse, ville, codePostal, ...rest } = values
+  // and billing details can be cleared ('' is stored as null).
+  const { cin, adresse, ville, codePostal, patente, mf, rne, rib, banque, ...rest } = values
   const update: Record<string, string | null> = { ...rest }
   if (adresse !== undefined) update.adresse = adresse || null
   if (ville !== undefined) update.ville = ville || null
   if (codePostal !== undefined) update.code_postal = codePostal || null
+  for (const [column, value] of Object.entries({ patente, mf, rne, rib, banque })) {
+    if (value !== undefined) update[column] = value || null
+  }
   if (cin) {
     await assertCinFree(cin, advisorId)
     update.cin = cin
@@ -467,7 +475,11 @@ export async function updateAdvisorIdentity(
     throw new Error(error.message)
   }
 
-  const details: Record<string, unknown> = { ...update }
+  // The log can never be edited, so the RIB itself stays out of it: only
+  // the fact that it changed is recorded.
+  const { rib: newRib, ...loggable } = update
+  const details: Record<string, unknown> = { ...loggable }
+  if (newRib !== undefined && newRib !== row.rib) details.ribModifie = true
   if (values.region !== undefined && values.region !== row.region) {
     details.ancienneRegion = row.region
   }

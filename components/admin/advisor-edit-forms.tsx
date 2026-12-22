@@ -7,7 +7,8 @@ import {
   updateAdvisorAction,
   type ActionState,
 } from '@/app/admin-r/(dashboard)/conseillers/actions'
-import { REGIONS, type Grade } from '@/lib/conseiller/format'
+import { AdvisorBillingFields } from '@/components/admin/advisor-billing-fields'
+import { REGIONS, type AdvisorBilling, type Grade } from '@/lib/conseiller/format'
 
 const initialState: ActionState = {}
 
@@ -32,6 +33,7 @@ export function AdvisorIdentityForm({
     ville: string | null
     codePostal: string | null
     region: string
+    billing: AdvisorBilling
   }
 }) {
   const [state, formAction, pending] = useActionState(
@@ -107,6 +109,7 @@ export function AdvisorIdentityForm({
             ))}
           </select>
         </label>
+        <AdvisorBillingFields values={values.billing} />
       </div>
       <div className="admin-form-actions">
         <Feedback state={state} saved="Enregistré." />

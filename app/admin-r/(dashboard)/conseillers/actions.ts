@@ -142,6 +142,11 @@ export async function updateAdvisorAction(
     adresse: formData.get('adresse') ?? '',
     ville: formData.get('ville') ?? '',
     codePostal: formData.get('codePostal') ?? '',
+    patente: formData.get('patente') ?? '',
+    mf: formData.get('mf') ?? '',
+    rne: formData.get('rne') ?? '',
+    rib: formData.get('rib') ?? '',
+    banque: formData.get('banque') ?? '',
     region: formData.get('region'),
   })
 

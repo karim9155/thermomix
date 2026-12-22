@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type {
+  AdvisorBilling,
   AdvisorStatus,
   ApplicationStatus,
   Grade,
@@ -171,6 +172,9 @@ export function subtreeIds(advisors: AdvisorListItem[], rootId: string): Set<str
 // ---------- ONE ADVISOR ----------
 
 export type AdvisorDetail = AdvisorListItem & {
+  /** Only here, never in the list: the list also feeds the network tree
+      other advisors see, and a RIB must not travel with it. */
+  billing: AdvisorBilling
   affiliateCodeActive: boolean
   invitedAt: string | null
   activatedAt: string | null
@@ -192,7 +196,7 @@ export const getAdvisorDetail = cache(async (advisorId: string): Promise<Advisor
   const [{ data: row, error }, { data: history }, advisors, grades] = await Promise.all([
     supabase
       .from('advisors')
-      .select(`${ADVISOR_SELECT}, affiliate_code_active, invited_at, activated_at, suspended_at`)
+      .select(`${ADVISOR_SELECT}, affiliate_code_active, invited_at, activated_at, suspended_at, patente, mf, rne, rib, banque`)
       .eq('user_id', advisorId)
       .maybeSingle(),
     supabase
@@ -212,7 +216,7 @@ export const getAdvisorDetail = cache(async (advisorId: string): Promise<Advisor
 
   const gradeNames = new Map((grades.data ?? []).map((grade) => [grade.id, grade.name]))
   const sponsor = item.sponsorId ? advisors.find((advisor) => advisor.id === item.sponsorId) : null
-  const extra = row as unknown as {
+  const extra = row as unknown as AdvisorBilling & {
     affiliate_code_active: boolean
     invited_at: string | null
     activated_at: string | null
@@ -221,6 +225,13 @@ export const getAdvisorDetail = cache(async (advisorId: string): Promise<Advisor
 
   return {
     ...item,
+    billing: {
+      patente: extra.patente,
+      mf: extra.mf,
+      rne: extra.rne,
+      rib: extra.rib,
+      banque: extra.banque,
+    },
     affiliateCodeActive: extra.affiliate_code_active,
     invitedAt: extra.invited_at,
     activatedAt: extra.activated_at,

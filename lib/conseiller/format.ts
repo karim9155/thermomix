@@ -193,6 +193,43 @@ const codePostalField = z
   .trim()
   .regex(/^[0-9]{4}$/, 'Le code postal doit comporter 4 chiffres.')
 
+// ---------- BILLING (migration 0036) ----------
+// Added from the edit form only, never asked for at creation. All
+// optional: '' means not given.
+
+export type AdvisorBilling = {
+  /** Name the patente is registered under, not always the advisor's. */
+  patente: string | null
+  mf: string | null
+  rne: string | null
+  rib: string | null
+  banque: string | null
+}
+
+const billingFields = {
+  patente: z.string().trim().max(120, 'Nom de la patente trop long.'),
+  mf: z
+    .string()
+    .trim()
+    .transform((value) => value.toUpperCase().replace(/\s+/g, ' '))
+    .refine((value) => value === '' || /^[0-9A-Z/. -]{7,20}$/.test(value), {
+      message: 'Matricule fiscal invalide (ex. 1922072D/B/M/000).',
+    }),
+  rne: z
+    .string()
+    .transform((value) => value.toUpperCase().replace(/\s+/g, ''))
+    .refine((value) => value === '' || /^[0-9A-Z]{7,20}$/.test(value), {
+      message: 'Numéro R.N.E invalide (ex. 1922072D).',
+    }),
+  rib: z
+    .string()
+    .transform((value) => value.replace(/[\s-]+/g, ''))
+    .refine((value) => value === '' || /^[0-9]{20}$/.test(value), {
+      message: 'Le RIB doit comporter exactement 20 chiffres.',
+    }),
+  banque: z.string().trim().max(80, 'Nom de la banque trop long.'),
+}
+
 /** Admin: create an advisor directly (A1). No sponsor = founding advisor. */
 export const createAdvisorSchema = z.object({
   prenom: nameField('Prénom'),
@@ -223,6 +260,7 @@ export const updateAdvisorSchema = z.object({
   adresse: adresseField.or(z.literal('')),
   ville: villeField.or(z.literal('')),
   codePostal: codePostalField.or(z.literal('')),
+  ...billingFields,
   region: regionField,
 })
 

@@ -204,6 +204,26 @@ export default async function ConseillerDetailPage({
                 </dd>
               </div>
               <div>
+                <dt>Patente</dt>
+                <dd>{advisor.billing.patente ?? 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt>Matricule fiscal</dt>
+                <dd>{advisor.billing.mf ?? 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt>R.N.E</dt>
+                <dd>{advisor.billing.rne ?? 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt>RIB</dt>
+                <dd>{advisor.billing.rib ?? 'Non renseigné'}</dd>
+              </div>
+              <div>
+                <dt>Banque</dt>
+                <dd>{advisor.billing.banque ?? 'Non renseigné'}</dd>
+              </div>
+              <div>
                 <dt>Code d&apos;affiliation</dt>
                 <dd>
                   <code className="advisor-code">{advisor.affiliateCode}</code>{' '}
@@ -244,6 +264,7 @@ export default async function ConseillerDetailPage({
                 ville: advisor.ville,
                 codePostal: advisor.codePostal,
                 region: advisor.region,
+                billing: advisor.billing,
               }}
             />
           </section>
