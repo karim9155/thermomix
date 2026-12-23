@@ -25,6 +25,8 @@ const EMPTY_CLIENT: ShopSaleClient = {
   adresse: '',
   ville: '',
   gouvernorat: '',
+  codePostal: '',
+  advisorId: '',
 }
 
 /**

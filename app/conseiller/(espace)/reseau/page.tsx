@@ -5,6 +5,7 @@ import { requireAdvisorPage } from '@/lib/conseiller/guard'
 import { getAdvisorDetail, listApplications } from '@/lib/conseiller/network'
 import { dateFormatter } from '@/lib/conseiller/format'
 import { AdvisorStatusBadge, ApplicationStatusBadge } from '@/components/conseiller/badges'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Mon réseau' }
 
@@ -78,7 +79,7 @@ export default async function MonReseauPage() {
                   <th>Depuis</th>
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody>
                 {advisor.recruits.map((recruit) => (
                   <tr key={recruit.id}>
                     <td>
@@ -97,7 +98,7 @@ export default async function MonReseauPage() {
                     <td>{dateFormatter.format(new Date(recruit.createdAt))}</td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
         )}
@@ -118,7 +119,7 @@ export default async function MonReseauPage() {
                   <th>Motif</th>
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody>
                 {applications.map((application) => (
                   <tr key={application.id}>
                     <td>
@@ -133,7 +134,7 @@ export default async function MonReseauPage() {
                     </td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
         )}

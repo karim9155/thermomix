@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Search } from 'lucide-react'
 import type { ClientListItem } from '@/lib/admin/clients'
 import { formatPrice } from '@/lib/product-format'
+import { PagedBody } from '@/components/console/paged'
 
 const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
   day: '2-digit',
@@ -133,7 +134,7 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
                 <th>Dernière commande</th>
               </tr>
             </thead>
-            <tbody>
+            <PagedBody resetKey={[query, advisorFilter, kind].join('|')}>
               {visible.map((client) => (
                 <tr key={client.id}>
                   <td>
@@ -161,7 +162,7 @@ export function ShopClientsTable({ clients }: { clients: ClientListItem[] }) {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

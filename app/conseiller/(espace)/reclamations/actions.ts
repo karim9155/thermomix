@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireAdvisor } from '@/lib/conseiller/guard'
+import { logActivity } from '@/lib/conseiller/activity'
 import { addComplaintMessage, createComplaint, type ComplaintInput, type Viewer } from '@/lib/reclamations/store'
 
 async function advisorViewer(): Promise<Viewer> {
@@ -19,7 +20,19 @@ function message(error: unknown): string {
 export async function fileAdvisorComplaintAction(input: ComplaintInput): Promise<{ error?: string }> {
   let id: string
   try {
-    id = await createComplaint(input, await advisorViewer())
+    const viewer = await advisorViewer()
+    id = await createComplaint(input, viewer)
+    if (viewer.kind === 'conseiller') {
+      await logActivity({
+        actorId: viewer.advisorId,
+        actorRole: 'conseiller',
+        advisorId: viewer.advisorId,
+        action: 'boutique.reclamation_deposee',
+        entityType: 'reclamation',
+        entityId: id,
+        details: { objet: input.subject },
+      })
+    }
   } catch (error) {
     return { error: message(error) }
   }

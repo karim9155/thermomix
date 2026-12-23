@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import {
   createPromoCodeAction,
   deletePromoCodeAction,
@@ -9,6 +9,7 @@ import {
 } from '@/app/admin-r/(dashboard)/codes-promo/actions'
 import type { PromoCode } from '@/lib/promo/codes'
 import { promoLabel } from '@/lib/promo/rules'
+import { PagedBody } from '@/components/console/paged'
 
 const dateFormatter = new Intl.DateTimeFormat('fr-TN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
 const formatDay = (isoDate: string) => dateFormatter.format(new Date(`${isoDate}T00:00:00Z`))
@@ -38,6 +39,14 @@ const toNumber = (text: string) => Number(text.replace(',', '.').replace(/\s/g, 
 
 export function PromoCodesManager({ codes, today }: { codes: PromoCode[]; today: string }) {
   const [form, setForm] = useState(EMPTY)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const term = query.trim().toLowerCase()
+  const visible = codes.filter(
+    (code) =>
+      (!status || statusOf(code, today).label === status) &&
+      (!term || `${code.code} ${code.description ?? ''}`.toLowerCase().includes(term)),
+  )
   const [error, setError] = useState<string | null>(null)
   const [rowError, setRowError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -160,6 +169,20 @@ export function PromoCodesManager({ codes, today }: { codes: PromoCode[]; today:
         {codes.length === 0 ? (
           <p className="admin-empty">Aucun code promo pour le moment.</p>
         ) : (
+          <>
+          <div className="admin-filter-row">
+            <div className="admin-search">
+              <Search size={16} />
+              <input placeholder="Code ou description" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
+            <div className="client-filters">
+              <select aria-label="Statut" value={status} onChange={(event) => setStatus(event.target.value)}>
+                <option value="">Tous les statuts</option>
+                {['Actif', 'Programmé', 'Épuisé', 'Expiré', 'Désactivé'].map((value) => (<option key={value}>{value}</option>))}
+              </select>
+            </div>
+          </div>
+          {visible.length === 0 ? <p className="admin-empty">Aucun code ne correspond.</p> : null}
           <div className="admin-table-scroll">
             <table className="admin-table">
               <thead>
@@ -173,8 +196,8 @@ export function PromoCodesManager({ codes, today }: { codes: PromoCode[]; today:
                   <th />
                 </tr>
               </thead>
-              <tbody>
-                {codes.map((code) => {
+              <PagedBody resetKey={`${query}|${status}`}>
+                {visible.map((code) => {
                   const status = statusOf(code, today)
                   const conditions = [
                     code.minOrderTTC > 0 ? `dès ${code.minOrderTTC.toLocaleString('fr-FR')} DT` : null,
@@ -221,9 +244,10 @@ export function PromoCodesManager({ codes, today }: { codes: PromoCode[]; today:
                     </tr>
                   )
                 })}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
+          </>
         )}
       </section>
     </>

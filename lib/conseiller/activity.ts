@@ -27,6 +27,18 @@ export async function logActivity(entry: {
 }): Promise<void> {
   const supabase = createAdminClient()
 
+  // A staff member's name is saved with the entry: they can be removed from
+  // the team later, and the log must still say who it was.
+  let details = entry.details ?? {}
+  if (entry.actorRole === 'admin' && entry.actorId) {
+    const { data: member } = await supabase
+      .from('admin_users')
+      .select('full_name, email')
+      .eq('user_id', entry.actorId)
+      .maybeSingle()
+    if (member) details = { ...details, acteur: member.full_name?.trim() || member.email }
+  }
+
   const { error } = await supabase.from('activity_log').insert({
     actor_id: entry.actorId,
     actor_role: entry.actorRole,
@@ -34,7 +46,7 @@ export async function logActivity(entry: {
     action: entry.action,
     entity_type: entry.entityType ?? null,
     entity_id: entry.entityId ?? null,
-    details: entry.details ?? {},
+    details,
   })
 
   if (error) {
@@ -80,6 +92,11 @@ export async function listActivity(
 
       if (options.advisorId) {
         query = query.eq('advisor_id', options.advisorId)
+      }
+      // The network's feed is about advisors: shop and team actions have
+      // their own page (/admin-r/historique).
+      if (!options.advisorId && !options.entity) {
+        query = query.not('action', 'like', 'boutique.%').not('action', 'like', 'staff.%')
       }
       if (options.entity) {
         query = query.eq('entity_type', options.entity.type).eq('entity_id', options.entity.id)

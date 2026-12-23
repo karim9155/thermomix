@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { ZodError } from 'zod'
 import { requireStaff } from '@/lib/admin/guard'
-import { createDevis, type DevisInput } from '@/lib/invoice/devis'
+import { logShopAction } from '@/lib/admin/audit'
+import { createDevis, getDevis, type DevisInput } from '@/lib/invoice/devis'
 
 export type DevisState = { error?: string }
 
@@ -14,6 +15,11 @@ export async function createDevisAction(input: DevisInput): Promise<DevisState> 
   try {
     const admin = await requireStaff('devis')
     id = await createDevis(input, admin.id)
+    const devis = await getDevis(id).catch(() => undefined)
+    await logShopAction(admin, 'boutique.devis_cree', { type: 'devis', id }, {
+      objet: devis ? `Devis N° ${devis.number}` : null,
+      info: devis?.clientName ?? null,
+    })
   } catch (error) {
     if (error instanceof ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }

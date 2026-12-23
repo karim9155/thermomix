@@ -12,6 +12,7 @@ import {
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
 import { WriteArea } from '@/components/admin/write-area'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Rémunération' }
 
@@ -65,7 +66,7 @@ export default async function RemunerationPage() {
                   <th />
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody>
                 {periods.map((period) => (
                   <tr key={period.month}>
                     <td>
@@ -99,7 +100,7 @@ export default async function RemunerationPage() {
                     </td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
         )}

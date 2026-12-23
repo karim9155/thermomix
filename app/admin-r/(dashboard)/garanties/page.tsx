@@ -1,10 +1,10 @@
 import Link from 'next/link'
-import { Search } from 'lucide-react'
 import { listWarranties } from '@/lib/admin/warranty'
 import type { WarrantyStatus } from '@/lib/admin/warranty-format'
 import { WarrantyBadge } from '@/components/admin/warranty-badge'
 import { formatDay } from '@/components/admin/effect-badge'
 import { requireStaffPage } from '@/lib/admin/guard'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Garanties' }
 
@@ -14,6 +14,9 @@ const FILTERS: { key: string; label: string; statuses: WarrantyStatus[] }[] = [
   { key: 'bientot', label: 'Expirent bientôt', statuses: ['bientot'] },
   { key: 'expiree', label: 'Expirées', statuses: ['expiree'] },
 ]
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const dayParam = (value?: string) => (value && DAY.test(value) ? value : '')
 
 function normalize(value: string): string {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '')
@@ -28,18 +31,23 @@ function normalize(value: string): string {
 export default async function GarantiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; filtre?: string }>
+  searchParams: Promise<{ q?: string; filtre?: string; du?: string; au?: string }>
 }) {
   await requireStaffPage('garanties')
-  const { q = '', filtre } = await searchParams
+  const { q = '', filtre, du, au } = await searchParams
+  const from = dayParam(du)
+  const to = dayParam(au)
   const filter = FILTERS.find((item) => item.key === filtre) ?? FILTERS[0]
   const warranties = await listWarranties()
   const needle = normalize(q)
-  const matching = needle
-    ? warranties.filter((w) =>
-        [w.serialNumber, w.clientName, w.telephone, w.orderReference].some((value) => normalize(value).includes(needle)),
-      )
-    : warranties
+  const matching = warranties.filter(
+    (w) =>
+      (!from || w.startsOn >= from) &&
+      (!to || w.startsOn <= to) &&
+      (!needle ||
+        [w.serialNumber, w.clientName, w.telephone, w.orderReference].some((value) => normalize(value).includes(needle))),
+  )
+  const kept = new URLSearchParams(Object.entries({ q, du: from, au: to }).filter(([, value]) => value))
   const shown = matching.filter((w) => filter.statuses.includes(w.status))
 
   return (
@@ -53,7 +61,7 @@ export default async function GarantiesPage({
           {FILTERS.map((item) => (
             <Link
               key={item.key}
-              href={`/admin-r/garanties?filtre=${item.key}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
+              href={`/admin-r/garanties?${new URLSearchParams([['filtre', item.key], ...kept])}`}
               className={item.key === filter.key ? 'admin-tab active' : 'admin-tab'}
             >
               {item.label}{' '}
@@ -61,15 +69,28 @@ export default async function GarantiesPage({
             </Link>
           ))}
         </div>
-        <form className="admin-search" action="/admin-r/garanties">
-          <Search size={16} />
-          <input name="q" defaultValue={q} placeholder="N° de série, client, téléphone ou commande" />
-          <input type="hidden" name="filtre" value={filter.key} />
-        </form>
       </div>
 
+      <form key={`${filter.key}|${kept}`} method="get" action="/admin-r/garanties" className="period-picker-range list-form">
+          <input type="hidden" name="filtre" value={filter.key} />
+          <label>
+            Recherche
+            <input name="q" defaultValue={q} placeholder="N° de série, client, téléphone ou commande" size={38} />
+          </label>
+          <label>
+            Vendu du
+            <input type="date" name="du" defaultValue={from} />
+          </label>
+          <label>
+            Au
+            <input type="date" name="au" defaultValue={to} />
+          </label>
+          <button type="submit" className="outline-button advisor-small-button">Filtrer</button>
+          {kept.size > 0 ? <Link href={`/admin-r/garanties?filtre=${filter.key}`} className="list-reset">Effacer les filtres</Link> : null}
+      </form>
+
       {shown.length === 0 ? (
-        <p className="admin-empty">{q ? 'Aucun appareil ne correspond.' : 'Aucun appareil vendu ici.'}</p>
+        <p className="admin-empty">{kept.size > 0 ? 'Aucun appareil ne correspond.' : 'Aucun appareil vendu ici.'}</p>
       ) : (
         <div className="admin-table-scroll">
           <table className="admin-table">
@@ -84,7 +105,7 @@ export default async function GarantiesPage({
                 <th>Statut</th>
               </tr>
             </thead>
-            <tbody>
+            <PagedBody resetKey={`${filter.key}|${kept}`}>
               {shown.map((w) => (
                 <tr key={w.unitId}>
                   <td>
@@ -113,7 +134,7 @@ export default async function GarantiesPage({
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

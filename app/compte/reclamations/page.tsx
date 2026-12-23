@@ -4,6 +4,7 @@ import { requireCustomer } from '@/lib/compte/guard'
 import { listComplaints } from '@/lib/reclamations/store'
 import { COMPLAINT_CATEGORY_LABELS } from '@/lib/reclamations/format'
 import { ComplaintStatusBadge, formatDateTime } from '@/components/reclamations/status-badge'
+import { PagedList } from '@/components/console/paged'
 
 export const metadata = { title: 'Mes réclamations' }
 
@@ -33,7 +34,7 @@ export default async function MesReclamationsPage() {
             <p>Vous n’avez pas de réclamation en cours. Un souci avec un appareil ou une commande ? Dites-le-nous.</p>
           </div>
         ) : (
-          <ul className="compte-order-list">
+          <PagedList className="compte-order-list">
             {complaints.map((complaint) => (
               <li key={complaint.id}>
                 <Link href={`/compte/reclamations/${complaint.id}`} className="compte-order-card">
@@ -52,7 +53,7 @@ export default async function MesReclamationsPage() {
                 </Link>
               </li>
             ))}
-          </ul>
+          </PagedList>
         )}
       </section>
     </div>

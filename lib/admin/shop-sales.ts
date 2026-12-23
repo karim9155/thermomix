@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getProductsBySkus } from '@/lib/products'
 import { generateReference } from '@/lib/orders'
 import { phoneRegex } from '@/lib/checkout-schema'
-import { cinMfField } from '@/lib/conseiller/format'
+import { cinMfField, codePostalField } from '@/lib/conseiller/format'
 import {
   BOUTIQUE_ADDRESS,
   formatPrice,
@@ -44,6 +44,9 @@ export const shopSaleSchema = z
     adresse: z.string().trim().max(200).default(''),
     ville: z.string().trim().max(80).default(''),
     gouvernorat: z.string().trim().default(''),
+    codePostal: z.union([z.literal(''), codePostalField]).default(''),
+    /** The advisor credited with the sale, '' for the shop's own. */
+    advisorId: z.union([z.literal(''), z.uuid('Conseiller invalide.')]).default(''),
     deliveryMethod: z.enum(['boutique', 'domicile']),
     /** 'precommande': paid by transfers over time, goods and invoice once fully paid. */
     paymentMethod: z.enum(['comptant', 'livraison', 'precommande', 'facilite']),
@@ -133,6 +136,7 @@ export async function createShopSale(input: ShopSaleInput, adminUserId: string):
   })
 
   await checkSerials(sale.unitIds, quantities, sale.delivered)
+  if (sale.advisorId) await checkAdvisor(sale.advisorId, sale.clientId.slice(2))
 
   // From a devis still valid, its prices and discount hold, as promised to
   // the client; from an expired one, today's catalogue applies.
@@ -209,6 +213,14 @@ export async function createShopSale(input: ShopSaleInput, adminUserId: string):
               gouvernorat: BOUTIQUE_ADDRESS.gouvernorat,
             }
           : { adresse: sale.adresse, ville: sale.ville, gouvernorat: sale.gouvernorat }),
+        // The client's own address, wherever the goods are handed over.
+        client_adresse: sale.adresse || null,
+        client_ville: sale.ville || null,
+        client_gouvernorat: sale.gouvernorat || null,
+        client_code_postal: sale.codePostal || null,
+        // Set from the start, so paying the sale below earns the commission.
+        advisor_id: sale.advisorId || null,
+        attribution_source: sale.advisorId ? 'admin' : null,
         notes: sale.notes || null,
         payment_method: sale.paymentMethod,
         delivery_method: sale.deliveryMethod,
@@ -284,6 +296,17 @@ export async function createShopSale(input: ShopSaleInput, adminUserId: string):
   if (sale.delivered) await updateDeliveryStatus(created.reference, 'livree', adminUserId)
 
   return created.reference
+}
+
+/** Same rules as attributing an existing order by hand (reassignWebOrder). */
+async function checkAdvisor(advisorId: string, clientUserId: string): Promise<void> {
+  if (advisorId === clientUserId) {
+    throw new Error('Un conseiller ne peut pas se voir attribuer ses propres achats.')
+  }
+  const { data, error } = await createAdminClient().from('advisors').select('status').eq('user_id', advisorId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('Conseiller introuvable.')
+  if (data.status === 'suspendu') throw new Error('Ce conseiller est suspendu.')
 }
 
 /**

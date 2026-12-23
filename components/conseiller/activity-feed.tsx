@@ -1,4 +1,5 @@
 import { activityLabel, dateTimeFormatter, type ActivityEntry } from '@/lib/conseiller/format'
+import { PagedList } from '@/components/console/paged'
 
 const ROLE_LABELS: Record<ActivityEntry['actorRole'], string> = {
   conseiller: 'Conseiller',
@@ -25,7 +26,7 @@ export function ActivityFeed({
   }
 
   return (
-    <ul className="admin-timeline">
+    <PagedList className="admin-timeline">
       {entries.map((entry) => (
         <li key={entry.id}>
           <span className="admin-timeline-dot" />
@@ -42,6 +43,6 @@ export function ActivityFeed({
           </div>
         </li>
       ))}
-    </ul>
+    </PagedList>
   )
 }

@@ -39,6 +39,7 @@ export function ConsoleShell({
   homeHref,
   sections,
   userLabel,
+  userName,
   logoutAction,
   children,
 }: {
@@ -46,6 +47,8 @@ export function ConsoleShell({
   homeHref: string
   sections: ConsoleNavSection[]
   userLabel: string
+  /** Who is signed in, repeated at the top of the page. */
+  userName?: string
   logoutAction: () => Promise<void>
   children: React.ReactNode
 }) {
@@ -113,6 +116,7 @@ export function ConsoleShell({
           <Menu size={22} />
         </button>
         {brand}
+        {userName ? <p className="console-who">{userName}</p> : null}
       </header>
 
       <aside
@@ -132,6 +136,7 @@ export function ConsoleShell({
             <X size={22} />
           </button>
         </div>
+        {userName ? <p className="console-who">{userName}</p> : null}
 
         <nav className="console-nav">
           {sections.map((section, index) => (

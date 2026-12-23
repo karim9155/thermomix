@@ -2,14 +2,66 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Plus, Search, Trash2 } from 'lucide-react'
-import { addUnitsAction, deleteUnitAction, type AddUnitsState } from '@/app/admin-r/(dashboard)/produits/actions'
+import { Check, Plus, Search, Trash2 } from 'lucide-react'
+import {
+  addUnitsAction,
+  deleteUnitAction,
+  setUnitInvoiceAction,
+  type AddUnitsState,
+} from '@/app/admin-r/(dashboard)/produits/actions'
 import type { ProductUnit } from '@/lib/admin/units'
+import { PagedBody } from '@/components/console/paged'
 
 const dateFormatter = new Intl.DateTimeFormat('fr-TN', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
+/** Invoice filter: machines entered without one. */
+const NO_INVOICE = '(sans facture)'
+
 function formatDate(value: string | null): string {
   return value ? dateFormatter.format(new Date(value)) : '—'
+}
+
+/** The Vorwerk invoice of one machine, typed in its row; saved with Enter or the tick. */
+function UnitInvoiceField({ sku, unit }: { sku: string; unit: ProductUnit }) {
+  const saved = unit.vorwerkInvoice ?? ''
+  const [value, setValue] = useState(saved)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, startSaving] = useTransition()
+  const changed = value.trim() !== saved
+
+  function save(event: React.FormEvent) {
+    event.preventDefault()
+    if (!changed || saving) return
+    setError(null)
+    startSaving(async () => {
+      const state = await setUnitInvoiceAction(sku, unit.id, value)
+      if (state.error) setError(state.error)
+    })
+  }
+
+  return (
+    <form className="units-invoice" onSubmit={save}>
+      <input
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        maxLength={60}
+        placeholder="N° de facture"
+        aria-label={`Facture Vorwerk de ${unit.serialNumber}`}
+        disabled={saving}
+      />
+      {changed ? (
+        <button
+          type="submit"
+          aria-label={`Enregistrer la facture de ${unit.serialNumber}`}
+          title="Enregistrer"
+          disabled={saving}
+        >
+          <Check size={15} />
+        </button>
+      ) : null}
+      {error ? <p className="field-error">{error}</p> : null}
+    </form>
+  )
 }
 
 /**
@@ -20,9 +72,15 @@ function formatDate(value: string | null): string {
 export function ProductUnitsManager({ sku, units }: { sku: string; units: ProductUnit[] }) {
   const [serials, setSerials] = useState('')
   const [receivedAt, setReceivedAt] = useState('')
+  const [vorwerkInvoice, setVorwerkInvoice] = useState('')
   const [result, setResult] = useState<AddUnitsState | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'' | 'en_stock' | 'vendu'>('')
+  const [invoice, setInvoice] = useState('')
+  const invoices = useMemo(
+    () => [...new Set(units.map((item) => item.vorwerkInvoice).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [units],
+  )
   const [rowError, setRowError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -34,18 +92,20 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
     return units.filter(
       (unit) =>
         (!filter || unit.status === filter) &&
+        (!invoice || (unit.vorwerkInvoice ?? NO_INVOICE) === invoice) &&
         (!term ||
           unit.serialNumber.includes(term) ||
+          unit.vorwerkInvoice?.replace(/\s+/g, '').toUpperCase().includes(term) ||
           unit.order?.reference.toUpperCase().includes(term) ||
           unit.order?.client.toUpperCase().includes(term)),
     )
-  }, [units, query, filter])
+  }, [units, query, filter, invoice])
 
   function add(event: React.FormEvent) {
     event.preventDefault()
     setResult(null)
     startTransition(async () => {
-      const state = await addUnitsAction(sku, serials, receivedAt)
+      const state = await addUnitsAction(sku, serials, receivedAt, vorwerkInvoice)
       setResult(state)
       if (state.result && state.result.invalid.length === 0) setSerials('')
     })
@@ -88,11 +148,21 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
             onChange={(event) => setSerials(event.target.value)}
             placeholder={'Un numéro par ligne, par ex.\n25325562212306442\n25325562212306443'}
           />
-          <small>Collez la liste complète : les numéros déjà enregistrés sont ignorés.</small>
+          <small>Collez la liste complète : les numéros déjà enregistrés sont ignorés, ou complétés
+            s’il leur manque la facture Vorwerk.</small>
         </label>
         <label>
           Date de réception (facultatif)
           <input type="date" value={receivedAt} onChange={(event) => setReceivedAt(event.target.value)} />
+        </label>
+        <label>
+          N° de facture Vorwerk (facultatif)
+          <input
+            value={vorwerkInvoice}
+            onChange={(event) => setVorwerkInvoice(event.target.value)}
+            maxLength={60}
+            placeholder="Appliqué à tous les numéros ci-dessus"
+          />
         </label>
         <button type="submit" className="primary-button" disabled={pending || !serials.trim()}>
           <Plus size={15} /> {pending ? 'Enregistrement…' : 'Ajouter au stock'}
@@ -106,6 +176,12 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
             <strong>{result.result.added}</strong> numéro{result.result.added > 1 ? 's' : ''} ajouté
             {result.result.added > 1 ? 's' : ''} au stock.
           </p>
+          {result.result.completed > 0 ? (
+            <p>
+              Facture Vorwerk ajoutée à <strong>{result.result.completed}</strong> numéro
+              {result.result.completed > 1 ? 's' : ''} déjà en stock ou vendu{result.result.completed > 1 ? 's' : ''}.
+            </p>
+          ) : null}
           {result.result.duplicates.length > 0 ? (
             <p className="admin-muted">
               Déjà enregistré{result.result.duplicates.length > 1 ? 's' : ''}, ignoré
@@ -135,11 +211,16 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                 <option value="en_stock">En stock ({inStock})</option>
                 <option value="vendu">Vendus ({sold})</option>
               </select>
+              <select aria-label="Facture Vorwerk" value={invoice} onChange={(event) => setInvoice(event.target.value)}>
+                <option value="">Toutes les factures Vorwerk</option>
+                <option value={NO_INVOICE}>Sans facture</option>
+                {invoices.map((value) => (<option key={value}>{value}</option>))}
+              </select>
             </div>
             <div className="admin-search">
               <Search size={16} />
               <input
-                placeholder="Numéro, commande ou client"
+                placeholder="Numéro, facture Vorwerk, commande ou client"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -153,12 +234,13 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                   <th>N° de série</th>
                   <th>Statut</th>
                   <th>Reçu le</th>
+                  <th>Facture Vorwerk</th>
                   <th>Commande</th>
                   <th>Vendu le</th>
                   <th />
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody resetKey={[query, filter, invoice].join('|')}>
                 {visible.map((unit) => (
                   <tr key={unit.id}>
                     <td className="units-serial">{unit.serialNumber}</td>
@@ -168,6 +250,10 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                       </span>
                     </td>
                     <td>{formatDate(unit.receivedAt)}</td>
+                    <td>
+                      {/* Remounted when the saved number changes, e.g. from the bulk form. */}
+                      <UnitInvoiceField key={unit.vorwerkInvoice ?? ''} sku={sku} unit={unit} />
+                    </td>
                     <td>
                       {unit.order ? (
                         <Link href={`/admin-r/livraisons/${unit.order.reference}`} className="admin-table-link">
@@ -194,7 +280,7 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                     </td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
           {visible.length === 0 ? <p className="admin-empty">Aucun numéro ne correspond.</p> : null}

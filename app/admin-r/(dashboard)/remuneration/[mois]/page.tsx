@@ -21,6 +21,7 @@ import { ClosePeriodButton, PayoutControl } from '@/components/admin/remuneratio
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can, hasFlag } from '@/lib/admin/permissions'
 import { WriteArea } from '@/components/admin/write-area'
+import { PagedBody } from '@/components/console/paged'
 
 export async function generateMetadata({ params }: { params: Promise<{ mois: string }> }) {
   await requireStaffPage('remuneration')
@@ -108,7 +109,7 @@ export default async function PeriodePage({
                 <th>Versement</th>
               </tr>
             </thead>
-            <tbody>
+            <PagedBody>
               {totals.map((row) => (
                 <tr key={row.advisorId}>
                   <td>
@@ -161,7 +162,7 @@ export default async function PeriodePage({
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
             <tfoot>
               <tr>
                 <td>

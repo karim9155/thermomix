@@ -7,6 +7,7 @@ import { ApplicationDecision } from '@/components/admin/application-decision'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can, hasFlag } from '@/lib/admin/permissions'
 import { WriteArea } from '@/components/admin/write-area'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Candidatures' }
 
@@ -105,7 +106,7 @@ export default async function CandidaturesPage() {
                   <th>Motif</th>
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody>
                 {decided.map((application) => (
                   <tr key={application.id}>
                     <td>
@@ -133,7 +134,7 @@ export default async function CandidaturesPage() {
                     <td>{application.decisionReason ?? <span className="admin-muted">—</span>}</td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
         )}

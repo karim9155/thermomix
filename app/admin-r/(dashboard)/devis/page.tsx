@@ -5,6 +5,7 @@ import { formatAmount } from '@/lib/invoice/compute'
 import { DevisStatusBadge } from '@/components/admin/devis-status-badge'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Devis' }
 
@@ -15,9 +16,33 @@ const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
   timeZone: 'Africa/Tunis',
 })
 
-export default async function DevisListPage() {
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const dayParam = (value?: string) => (value && DAY.test(value) ? value : '')
+
+const tunisDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' })
+
+export default async function DevisListPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; statut?: string; du?: string; au?: string }>
+}) {
   const staff = await requireStaffPage('devis')
-  const devis = await listDevis()
+  const { q = '', statut = '', du, au } = await searchParams
+  const from = dayParam(du)
+  const to = dayParam(au)
+  const needle = q.trim().toLowerCase()
+  const all = await listDevis()
+  const devis = all.filter((item) => {
+    const day = tunisDay.format(new Date(item.issuedAt))
+    return (
+      (!statut || item.status === statut) &&
+      (!from || day >= from) &&
+      (!to || day <= to) &&
+      (!needle ||
+        [item.number, item.clientName, item.telephone, item.orderReference].join('|').toLowerCase().includes(needle))
+    )
+  })
+  const filtered = Boolean(needle || statut || from || to)
 
   return (
     <div className="admin-page">
@@ -30,8 +55,34 @@ export default async function DevisListPage() {
         ) : null}
       </div>
 
+      <form key={[q, statut, from, to].join('|')} method="get" action="/admin-r/devis" className="period-picker-range list-form">
+          <label>
+            Recherche
+            <input name="q" defaultValue={q} placeholder="N°, client, téléphone ou commande" size={32} />
+          </label>
+          <label>
+            Statut
+            <select name="statut" defaultValue={statut}>
+              <option value="">Tous</option>
+              <option value="en_attente">En attente</option>
+              <option value="converti">Convertis en vente</option>
+              <option value="expire">Expirés</option>
+            </select>
+          </label>
+          <label>
+            Du
+            <input type="date" name="du" defaultValue={from} />
+          </label>
+          <label>
+            Au
+            <input type="date" name="au" defaultValue={to} />
+          </label>
+          <button type="submit" className="outline-button advisor-small-button">Filtrer</button>
+          {filtered ? <Link href="/admin-r/devis" className="list-reset">Effacer les filtres</Link> : null}
+      </form>
+
       {devis.length === 0 ? (
-        <p className="admin-empty">Aucun devis pour le moment.</p>
+        <p className="admin-empty">{filtered ? 'Aucun devis ne correspond.' : 'Aucun devis pour le moment.'}</p>
       ) : (
         <div className="admin-table-scroll">
           <table className="admin-table">
@@ -45,7 +96,7 @@ export default async function DevisListPage() {
                 <th>Statut</th>
               </tr>
             </thead>
-            <tbody>
+            <PagedBody resetKey={[q, statut, from, to].join('|')}>
               {devis.map((item) => (
                 <tr key={item.id}>
                   <td>
@@ -70,7 +121,7 @@ export default async function DevisListPage() {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

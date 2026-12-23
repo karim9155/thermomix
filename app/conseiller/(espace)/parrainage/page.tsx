@@ -8,6 +8,7 @@ import { formatPrice } from '@/lib/product-format'
 import type { DeliveryStatus } from '@/lib/admin/order-format'
 import { DeliveryStatusBadge } from '@/components/admin/badges'
 import { ShareLink } from '@/components/conseiller/share-link'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Mon lien de parrainage' }
 
@@ -92,7 +93,7 @@ export default async function ParrainagePage() {
                   <th>Paiement</th>
                 </tr>
               </thead>
-              <tbody>
+              <PagedBody>
                 {stats.orders.map((order) => (
                   <tr key={order.reference}>
                     <td>
@@ -116,7 +117,7 @@ export default async function ParrainagePage() {
                     </td>
                   </tr>
                 ))}
-              </tbody>
+              </PagedBody>
             </table>
           </div>
         )}

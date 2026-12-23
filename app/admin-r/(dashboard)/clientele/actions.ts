@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z, ZodError } from 'zod'
 import { requireStaff } from '@/lib/admin/guard'
+import { logShopAction } from '@/lib/admin/audit'
 import { createShopSale, type ShopSaleInput } from '@/lib/admin/shop-sales'
 import { clientIdForOrder, getShopClient } from '@/lib/admin/clients'
 import { reassignClient } from '@/lib/conseiller/clients'
@@ -20,7 +21,15 @@ export async function createShopSaleAction(input: ShopSaleInput): Promise<ShopSa
   try {
     // A shop sale is an order: it needs write on Commandes, not Clients.
     const admin = await requireStaff('commandes')
+    const isNew = await isNewClient(input)
     reference = await createShopSale(input, admin.id)
+
+    const name = `${input.prenom} ${input.nom}`.trim()
+    if (isNew) {
+      const id = clientIdForOrder({ userId: null, telephone: input.telephone, reference })
+      await logShopAction(admin, 'boutique.client_cree', { type: 'client', id }, { objet: name })
+    }
+    await logShopAction(admin, 'boutique.commande_creee', { type: 'commande', id: reference }, { info: name })
   } catch (error) {
     if (error instanceof ZodError) {
       return { error: error.issues[0]?.message ?? 'Données invalides.' }
@@ -43,6 +52,20 @@ export async function createShopSaleAction(input: ShopSaleInput): Promise<ShopSa
     reference,
   })
   redirect(`/admin-r/clientele/${clientId}?vente=${reference}`)
+}
+
+/**
+ * Whether this sale brings in someone the shop didn't know. Only for the
+ * history, so a failed lookup never stops the sale.
+ */
+async function isNewClient(input: ShopSaleInput): Promise<boolean> {
+  if (input.clientId) return false
+  try {
+    const id = clientIdForOrder({ userId: null, telephone: input.telephone, reference: '' })
+    return id.startsWith('t-') && !(await getShopClient(id))
+  } catch {
+    return false
+  }
 }
 
 export type ReassignState = { error?: string; success?: boolean }

@@ -5,6 +5,7 @@ import { listProductsAdmin } from '@/lib/admin/products'
 import { availableUnits, trackedSkus } from '@/lib/admin/units'
 import { ShopSaleForm, type ShopSaleClient, type ShopSaleDevis } from '@/components/admin/shop-sale-form'
 import { devisIsValid, getDevis } from '@/lib/invoice/devis'
+import { listAdvisors } from '@/lib/conseiller/network'
 import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Nouvelle vente' }
@@ -25,11 +26,20 @@ export default async function NouvelleVentePage({
   const { client: clientParam, devis: devisParam } = await searchParams
   const devis = devisParam ? await getDevis(devisParam) : undefined
 
-  const [products, found] = await Promise.all([
+  const [products, found, allAdvisors] = await Promise.all([
     listProductsAdmin(),
     clientParam ? getShopClient(clientParam) : Promise.resolve(undefined),
+    listAdvisors(),
   ])
   const client = found && !('redirectTo' in found) ? found : undefined
+
+  // Listed by code, as on paper. A suspended advisor can't take a sale.
+  const advisors = allAdvisors
+    .filter((advisor) => advisor.status !== 'suspendu')
+    .map((advisor) => ({ id: advisor.id, code: advisor.matricule, name: `${advisor.prenom} ${advisor.nom}`.trim() }))
+    .sort((a, b) => a.code.localeCompare(b.code))
+  // The client's own advisor is proposed; the admin can change it.
+  const advisorId = advisors.find((advisor) => advisor.id === client?.advisor?.id)?.id ?? ''
 
   if (devis?.orderReference) {
     return (
@@ -66,6 +76,8 @@ export default async function NouvelleVentePage({
         adresse: request.adresse,
         ville: request.ville,
         gouvernorat: request.gouvernorat,
+        codePostal: '',
+        advisorId,
       }
     : client
     ? {
@@ -81,6 +93,8 @@ export default async function NouvelleVentePage({
         adresse: client.contact.adresse,
         ville: client.contact.ville,
         gouvernorat: client.contact.gouvernorat,
+        codePostal: client.contact.codePostal,
+        advisorId,
       }
     : null
 
@@ -123,6 +137,7 @@ export default async function NouvelleVentePage({
       <ShopSaleForm
         client={initialClient}
         devis={fromDevis}
+        advisors={advisors}
         products={products
           .filter((product) => !product.isArchived)
           .map((product) => ({

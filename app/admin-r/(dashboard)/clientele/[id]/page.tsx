@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/product-format'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
 import { WriteArea } from '@/components/admin/write-area'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Client' }
 
@@ -49,7 +50,7 @@ export default async function ClientDetailPage({
       ? attribution.source === 'lien'
         ? `Arrivé par le lien ou le code du conseiller le ${dateFormatter.format(new Date(attribution.since))}`
         : `Attribué par l'administration le ${dateFormatter.format(new Date(attribution.since))}`
-      : null
+      : 'D’après sa dernière commande'
   // Only announce a sale that really is this client's.
   const newSale = vente ? client.orders.find((order) => order.reference === vente) : undefined
 
@@ -138,7 +139,7 @@ export default async function ClientDetailPage({
                       <th>Reçu</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <PagedBody>
                     {client.orders.map((order) => (
                       <tr key={order.id} className={order.cancelled ? 'admin-row-muted' : undefined}>
                         <td>
@@ -178,7 +179,7 @@ export default async function ClientDetailPage({
                         </td>
                       </tr>
                     ))}
-                  </tbody>
+                  </PagedBody>
                 </table>
               </div>
             )}
@@ -199,7 +200,7 @@ export default async function ClientDetailPage({
                       <th>Montant</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <PagedBody>
                     {client.products.map((product) => (
                       <tr key={product.sku}>
                         <td>{product.name}</td>
@@ -208,7 +209,7 @@ export default async function ClientDetailPage({
                         <td>{formatPrice(product.amount)}</td>
                       </tr>
                     ))}
-                  </tbody>
+                  </PagedBody>
                 </table>
               </div>
             )}
@@ -222,12 +223,16 @@ export default async function ClientDetailPage({
               <>
                 <p className="client-advisor-name">{client.advisor.name}</p>
                 {advisorOrigin ? <p className="admin-muted advisor-help">{advisorOrigin}</p> : null}
-                <ClientAdvisorControl
-                  clientId={client.id}
-                  clientName={client.name}
-                  currentAdvisorId={client.advisor.id}
-                  advisors={advisorChoices}
-                />
+                {/* Nothing to hand over when the advisor is only known from an
+                    order: that one is changed on the order itself. */}
+                {advisorRecord || attribution ? (
+                  <ClientAdvisorControl
+                    clientId={client.id}
+                    clientName={client.name}
+                    currentAdvisorId={client.advisor.id}
+                    advisors={advisorChoices}
+                  />
+                ) : null}
               </>
             ) : (
               <p className="admin-muted">Client d&apos;InoCasa — aucun conseiller.</p>

@@ -4,6 +4,7 @@ import { requireSuperAdminPage, signedInRecently } from '@/lib/admin/guard'
 import { listStaff } from '@/lib/admin/staff'
 import { RecentSignInNotice, StaffRoleBadge, StaffStatusBadge } from '@/components/admin/staff-badges'
 import { formatDay } from '@/components/admin/effect-badge'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Équipe' }
 
@@ -33,7 +34,7 @@ export default async function EquipePage() {
               <th>Ajouté le</th>
             </tr>
           </thead>
-          <tbody>
+          <PagedBody>
             {members.map((member) => (
               <tr key={member.id}>
                 <td>
@@ -52,7 +53,7 @@ export default async function EquipePage() {
                 <td>{formatDay(member.createdAt.slice(0, 10))}</td>
               </tr>
             ))}
-          </tbody>
+          </PagedBody>
         </table>
       </div>
     </div>

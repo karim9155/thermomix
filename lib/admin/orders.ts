@@ -63,6 +63,8 @@ export type AdminOrderDetail = AdminOrderListItem & {
   email: string | null
   adresse: string
   gouvernorat: string
+  /** The client's own address, typed on a shop sale (migration 0037). */
+  clientAddress: string | null
   deliveryMethod: 'domicile' | 'boutique'
   notes: string | null
   subtotalHT: number
@@ -148,7 +150,7 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
     .from('orders')
     .select(
       `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, discount_ttc, promo_code, invoice_path,
-       installer_id, installation_fee, installed_on, installer:advisors!orders_installer_id_fkey ( prenom, nom ),
+       installer_id, installation_fee, installed_on, client_adresse, client_ville, client_gouvernorat, client_code_postal, installer:advisors!orders_installer_id_fkey ( prenom, nom ),
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )
     .eq('reference', reference)
@@ -187,6 +189,14 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
     email: order.email,
     adresse: order.adresse,
     gouvernorat: order.gouvernorat,
+    clientAddress:
+      [
+        order.client_adresse,
+        [order.client_code_postal, order.client_ville].filter(Boolean).join(' '),
+        order.client_gouvernorat,
+      ]
+        .filter(Boolean)
+        .join(', ') || null,
     deliveryMethod: order.delivery_method === 'boutique' ? 'boutique' : 'domicile',
     notes: order.notes,
     subtotalHT: Number(order.subtotal_ht),

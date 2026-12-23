@@ -4,6 +4,7 @@ import {
   Coins,
   FileSignature,
   FileText,
+  History,
   MessageSquareWarning,
   Package,
   Presentation,
@@ -110,7 +111,10 @@ function navFor(staff: StaffAccess): ConsoleNavSection[] {
   if (staff.role === 'super_admin') {
     groups.push({
       title: 'Administration',
-      items: [{ href: TEAM_HREF, label: 'Équipe', icon: <UserCog {...ICON} /> }],
+      items: [
+        { href: TEAM_HREF, label: 'Équipe', icon: <UserCog {...ICON} /> },
+        { href: '/admin-r/historique', label: 'Historique', icon: <History {...ICON} /> },
+      ],
     })
   }
 
@@ -132,6 +136,7 @@ export function AdminShell({
       homeHref={firstAllowedHref(staff) ?? ACCESS_DENIED_HREF}
       sections={navFor(staff)}
       userLabel={`${who} · ${ROLE_LABELS[staff.role]}`}
+      userName={who}
       logoutAction={logout}
     >
       {children}

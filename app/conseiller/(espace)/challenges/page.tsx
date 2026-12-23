@@ -2,6 +2,7 @@ import { requireAdvisorPage } from '@/lib/conseiller/guard'
 import { listChallenges, listWonChallengeIds, rankChallenge } from '@/lib/conseiller/challenges'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { ChallengeCard, challengePhase } from '@/components/conseiller/challenge-display'
+import { PagedList } from '@/components/console/paged'
 
 export const metadata = { title: 'Challenges' }
 
@@ -75,7 +76,7 @@ export default async function MurDesChallengesPage() {
       {finished.length > 0 ? (
         <section className="admin-section">
           <h2>Terminés</h2>
-          <div className="challenge-grid">{finished.map(card)}</div>
+          <PagedList as="div" className="challenge-grid">{finished.map(card)}</PagedList>
         </section>
       ) : null}
     </div>

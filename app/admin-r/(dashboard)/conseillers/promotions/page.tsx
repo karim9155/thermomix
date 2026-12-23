@@ -7,6 +7,7 @@ import { PromoteButton } from '@/components/admin/grade-forms'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
 import { WriteArea } from '@/components/admin/write-area'
+import { PagedBody } from '@/components/console/paged'
 
 export const metadata = { title: 'Promotions proposées' }
 
@@ -45,7 +46,7 @@ export default async function PromotionsPage() {
                 <th />
               </tr>
             </thead>
-            <tbody>
+            <PagedBody>
               {proposals.map((entry) => (
                 <tr key={entry.advisorId}>
                   <td>
@@ -73,7 +74,7 @@ export default async function PromotionsPage() {
                   </td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

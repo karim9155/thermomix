@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import { SEXE_LABELS, type ClientListItem } from '@/lib/conseiller/format'
+import { PagedBody } from '@/components/console/paged'
 
 type Tab = 'tous' | 'clients' | 'prospects'
 
@@ -25,6 +26,11 @@ export function ClientsTable({
 }) {
   const [tab, setTab] = useState<Tab>('tous')
   const [query, setQuery] = useState('')
+  const [region, setRegion] = useState('')
+  const regions = useMemo(
+    () => [...new Set(clients.map((item) => item.gouvernorat).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [clients],
+  )
 
   const counts = useMemo(
     () => ({
@@ -40,13 +46,14 @@ export function ClientsTable({
     return clients.filter((client) => {
       if (tab === 'clients' && !client.isClient) return false
       if (tab === 'prospects' && client.isClient) return false
+      if (region && client.gouvernorat !== region) return false
       if (!term) return true
       return [client.prenom, client.nom, client.telephone, client.email ?? '', client.ville, client.advisorName]
         .join(' ')
         .toLowerCase()
         .includes(term)
     })
-  }, [clients, tab, query])
+  }, [clients, tab, query, region])
 
   const labels: Record<Tab, string> = { tous: 'Tous', clients: 'Clients', prospects: 'Prospects' }
 
@@ -75,6 +82,13 @@ export function ClientsTable({
         </div>
       </div>
 
+      <div className="client-filters list-filters">
+        <select aria-label="Gouvernorat" value={region} onChange={(event) => setRegion(event.target.value)}>
+          <option value="">Tous les gouvernorats</option>
+          {regions.map((value) => (<option key={value}>{value}</option>))}
+        </select>
+      </div>
+
       {visible.length === 0 ? (
         <p className="admin-empty">Aucun client ne correspond.</p>
       ) : (
@@ -91,7 +105,7 @@ export function ClientsTable({
                 {renderExtra ? <th>Réattribuer</th> : null}
               </tr>
             </thead>
-            <tbody>
+            <PagedBody resetKey={[tab, query, region].join('|')}>
               {visible.map((client) => (
                 <tr key={client.id}>
                   <td>
@@ -121,7 +135,7 @@ export function ClientsTable({
                   {renderExtra ? <td>{renderExtra(client)}</td> : null}
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

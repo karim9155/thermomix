@@ -41,7 +41,7 @@ export async function GET(
   return new NextResponse(pdf as unknown as BodyInit, {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="facture-${invoice.number}.pdf"`,
+      'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="facture-${invoice.number.replace('/', '-')}.pdf"`,
       'Cache-Control': 'private, no-store',
     },
   })

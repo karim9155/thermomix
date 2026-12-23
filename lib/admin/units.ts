@@ -17,6 +17,8 @@ export type ProductUnit = {
   receivedAt: string
   soldAt: string | null
   note: string | null
+  /** Supplier invoice it arrived on (migration 0037). */
+  vorwerkInvoice: string | null
   order: { id: string; reference: string; client: string } | null
 }
 
@@ -28,12 +30,13 @@ type UnitRow = {
   received_at: string
   sold_at: string | null
   note: string | null
+  vorwerk_invoice: string | null
   order_id: string | null
   order: { id: string; reference: string; prenom: string; nom: string } | null
 }
 
 const UNIT_SELECT = `
-  id, sku, serial_number, status, received_at, sold_at, note, order_id,
+  id, sku, serial_number, status, received_at, sold_at, note, vorwerk_invoice, order_id,
   order:orders!product_units_order_id_fkey ( id, reference, prenom, nom )
 `
 
@@ -46,6 +49,7 @@ function mapUnit(row: UnitRow): ProductUnit {
     receivedAt: row.received_at,
     soldAt: row.sold_at,
     note: row.note,
+    vorwerkInvoice: row.vorwerk_invoice,
     order: row.order
       ? {
           id: row.order.id,
@@ -182,18 +186,27 @@ export async function missingSerials(orderId: string): Promise<string[]> {
 
 // ---------- STOCK ENTRY ----------
 
-export type AddUnitsResult = { added: number; duplicates: string[]; invalid: string[] }
+export type AddUnitsResult = {
+  added: number
+  /** Already known, and given the Vorwerk invoice number they lacked. */
+  completed: number
+  duplicates: string[]
+  invalid: string[]
+}
 
 /**
  * Puts serials on the shelf for one tracked product — typically the
  * client's list, pasted one per line. Duplicates (already known, or twice
  * in the list) and malformed entries are skipped and reported, so a list
- * can be pasted again safely.
+ * can be pasted again safely. Pasted again with a Vorwerk invoice number,
+ * known serials of this product that have none receive it; one already
+ * set is never overwritten.
  */
 export async function addUnits(
   sku: string,
   serials: string[],
   receivedAt: string | null,
+  vorwerkInvoice: string | null,
 ): Promise<AddUnitsResult> {
   const supabase = createAdminClient()
 
@@ -215,7 +228,7 @@ export async function addUnits(
     else if (wanted.includes(serial)) duplicates.push(serial)
     else wanted.push(serial)
   }
-  if (wanted.length === 0) return { added: 0, duplicates, invalid }
+  if (wanted.length === 0) return { added: 0, completed: 0, duplicates, invalid }
 
   // Serials already known, under any product.
   const known = new Set<string>()
@@ -229,13 +242,30 @@ export async function addUnits(
   }
 
   const fresh = wanted.filter((serial) => !known.has(serial))
-  duplicates.push(...wanted.filter((serial) => known.has(serial)))
+
+  const completed = new Set<string>()
+  if (vorwerkInvoice && known.size > 0) {
+    const list = [...known]
+    for (let i = 0; i < list.length; i += 100) {
+      const { data, error } = await supabase
+        .from('product_units')
+        .update({ vorwerk_invoice: vorwerkInvoice })
+        .eq('sku', sku)
+        .is('vorwerk_invoice', null)
+        .in('serial_number', list.slice(i, i + 100))
+        .select('serial_number')
+      if (error) throw new Error(error.message)
+      for (const row of data ?? []) completed.add(normalizeSerial(row.serial_number))
+    }
+  }
+  duplicates.push(...wanted.filter((serial) => known.has(serial) && !completed.has(serial)))
 
   if (fresh.length > 0) {
     const { error } = await supabase.from('product_units').insert(
       fresh.map((serial) => ({
         sku,
         serial_number: serial,
+        vorwerk_invoice: vorwerkInvoice,
         ...(receivedAt ? { received_at: receivedAt } : {}),
       })),
     )
@@ -247,20 +277,39 @@ export async function addUnits(
     }
   }
 
-  return { added: fresh.length, duplicates, invalid }
+  return { added: fresh.length, completed: completed.size, duplicates, invalid }
+}
+
+/** Sets, corrects or (with null) clears the Vorwerk invoice of one machine, sold or not. */
+export async function setUnitInvoice(
+  sku: string,
+  unitId: string,
+  vorwerkInvoice: string | null,
+): Promise<{ serialNumber: string }> {
+  const supabase = createAdminClient()
+  const { data, error } = await supabase
+    .from('product_units')
+    .update({ vorwerk_invoice: vorwerkInvoice })
+    .eq('id', unitId)
+    .eq('sku', sku)
+    .select('serial_number')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Numéro de série introuvable.')
+  return { serialNumber: data[0].serial_number }
 }
 
 /** Removes a serial entered by mistake. Never one that went out on an order. */
-export async function deleteUnit(unitId: string): Promise<void> {
+export async function deleteUnit(unitId: string): Promise<{ serialNumber: string }> {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('product_units')
     .delete()
     .eq('id', unitId)
     .eq('status', 'en_stock')
-    .select('id')
+    .select('serial_number')
   if (error) throw new Error(error.message)
   if (!data?.length) throw new Error('Seul un numéro encore en stock peut être supprimé.')
+  return { serialNumber: data[0].serial_number }
 }
 
 // ---------- ORDERS ----------

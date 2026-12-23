@@ -59,7 +59,7 @@ export async function GET(
     return new NextResponse(pdf as unknown as BodyInit, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="facture-${invoice.number}.pdf"`,
+        'Content-Disposition': `attachment; filename="facture-${invoice.number.replace('/', '-')}.pdf"`,
         'Cache-Control': 'private, no-store',
       },
     })

@@ -2032,6 +2032,22 @@ footer {
   font-size: 11px;
   margin-left: 2px;
 }
+.console-who {
+  margin: 0;
+  padding: 0 20px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+.console-topbar .console-who {
+  margin-left: auto;
+  padding: 0 4px 0 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .console-nav {
   flex: 1;
   overflow-y: auto;
@@ -2222,7 +2238,7 @@ footer {
 }
 .units-add-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 12px 16px;
   align-items: end;
   margin-bottom: 16px;
@@ -2238,6 +2254,8 @@ footer {
 }
 .units-add-form textarea,
 .units-add-form input {
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
@@ -2268,6 +2286,33 @@ footer {
 .units-serial {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.3px;
+}
+.units-invoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+}
+.units-invoice input {
+  width: 150px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+}
+.units-invoice button {
+  display: inline-flex;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px;
+  background: #eef7f1;
+  color: #1c7a43;
+  cursor: pointer;
+}
+.units-invoice .field-error {
+  flex-basis: 100%;
+  margin: 0;
 }
 .units-delete {
   border: 0;
@@ -5582,4 +5627,101 @@ li.ranking-me {
   border-radius: 10px;
   padding: 10px 14px;
   margin: 0 0 20px;
+}
+
+/* ---------- Pagination and filters of the lists ---------- */
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-pager select {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  background: var(--white);
+  color: var(--ink);
+}
+.list-pager-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.list-pager-step {
+  display: inline-flex;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+.list-pager-step[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Stays in view when a wide table is scrolled sideways. */
+.list-pager-body .list-pager {
+  position: sticky;
+  left: 16px;
+  width: max-content;
+  max-width: calc(100vw - 80px);
+}
+.paged-list > .list-pager {
+  margin-top: 16px;
+}
+.admin-table,
+.paged-list {
+  scroll-margin-top: 90px;
+}
+.list-filters {
+  align-items: center;
+  margin: 0 0 20px;
+}
+.list-filters select {
+  flex: 0 1 auto;
+  min-width: 170px;
+}
+@media (max-width: 900px) {
+  .list-filters select {
+    flex: 1 1 170px;
+  }
+  .list-form label,
+  .list-form input {
+    min-width: 0;
+  }
+}
+.list-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-date input {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--white);
+}
+.list-reset {
+  border: 0;
+  background: none;
+  padding: 8px 4px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.list-form {
+  margin-bottom: 20px;
+}
+.list-form input {
+  max-width: 100%;
 }

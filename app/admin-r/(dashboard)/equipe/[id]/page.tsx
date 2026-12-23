@@ -30,6 +30,11 @@ export default async function MembrePage({ params }: { params: Promise<{ id: str
         <StaffRoleBadge role={member.role} /> <StaffStatusBadge status={member.status} />{' '}
         <span className="admin-muted">{member.email}</span>
       </p>
+      <p>
+        <Link href={`/admin-r/historique?membre=${member.id}`} className="admin-table-link">
+          Voir son historique
+        </Link>
+      </p>
 
       {recent ? null : <RecentSignInNotice />}
 

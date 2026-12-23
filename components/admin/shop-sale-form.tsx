@@ -32,6 +32,9 @@ export type ShopSaleClient = {
   adresse: string
   ville: string
   gouvernorat: string
+  codePostal: string
+  /** Advisor credited with the sale, '' for none. */
+  advisorId: string
 }
 
 /** A devis being turned into this sale. */
@@ -58,6 +61,8 @@ const EMPTY_CLIENT: ShopSaleClient = {
   adresse: '',
   ville: '',
   gouvernorat: '',
+  codePostal: '',
+  advisorId: '',
 }
 
 /**
@@ -70,10 +75,12 @@ type PaymentChoice = 'comptant' | 'livraison' | 'precommande' | 'facilite'
 export function ShopSaleForm({
   client,
   products,
+  advisors,
   devis = null,
 }: {
   client: ShopSaleClient | null
   products: ShopSaleProduct[]
+  advisors: { id: string; code: string; name: string }[]
   devis?: ShopSaleDevis | null
 }) {
   const [details, setDetails] = useState<ShopSaleClient>(client ?? EMPTY_CLIENT)
@@ -170,6 +177,8 @@ export function ShopSaleForm({
         adresse: details.adresse,
         ville: details.ville,
         gouvernorat: details.gouvernorat,
+        codePostal: details.codePostal,
+        advisorId: details.advisorId,
         deliveryMethod,
         paymentMethod,
         paid: isPrecommande || isFacilite ? false : paid,
@@ -214,6 +223,17 @@ export function ShopSaleForm({
         <section className="admin-card">
           <h2>Client</h2>
           <div className="form-grid">
+            <label className="wide">
+              Code conseiller (facultatif)
+              <select {...field('advisorId')}>
+                <option value="">Aucun — vente InoCasa</option>
+                {advisors.map((advisor) => (
+                  <option key={advisor.id} value={advisor.id}>
+                    {advisor.code} — {advisor.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               Prénom
               <input required autoFocus={!client} {...field('prenom')} />
@@ -238,32 +258,43 @@ export function ShopSaleForm({
                 {...field('cinMf')}
               />
             </label>
-            {/* An in-store sale records the shop as its address, like a
-                pickup at checkout, so the client's own is only asked for
-                a delivery. */}
-            {deliveryMethod === 'domicile' ? (
-              <>
-                <label className="wide">
-                  Adresse de livraison
-                  <input required {...field('adresse')} />
-                </label>
-                <label>
-                  Ville
-                  <input required {...field('ville')} />
-                </label>
-                <label>
-                  Gouvernorat
-                  <select required {...field('gouvernorat')}>
-                    <option value="">Choisir…</option>
-                    {governorates.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : null}
+            {/* The client's own address, kept for statistics. Only a delivery
+                needs it, so a counter sale can be saved without. */}
+            <label className="wide">
+              {deliveryMethod === 'domicile' ? 'Adresse de livraison (rue)' : 'Adresse (rue, facultatif)'}
+              <input
+                required={deliveryMethod === 'domicile'}
+                maxLength={200}
+                placeholder="Ex. RDC de l'immeuble Villa Jade, C3 avenue du Stade"
+                {...field('adresse')}
+              />
+            </label>
+            <label>
+              Ville
+              <input required={deliveryMethod === 'domicile'} maxLength={80} placeholder="Ex. La Marsa" {...field('ville')} />
+            </label>
+            <label>
+              Région
+              <select required={deliveryMethod === 'domicile'} {...field('gouvernorat')}>
+                <option value="">Choisir…</option>
+                {governorates.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Code postal (facultatif)
+              <input
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                placeholder="4 chiffres"
+                title="4 chiffres"
+                {...field('codePostal')}
+              />
+            </label>
           </div>
           {details.clientId ? (
             <p className="admin-muted advisor-help">

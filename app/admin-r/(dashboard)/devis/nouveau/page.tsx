@@ -36,6 +36,9 @@ export default async function NouveauDevisPage({
         adresse: client.contact.adresse,
         ville: client.contact.ville,
         gouvernorat: client.contact.gouvernorat,
+        // Asked for on the sale, not on the devis.
+        codePostal: '',
+        advisorId: '',
       }
     : null
 

@@ -9,6 +9,7 @@ import { ProfileForm } from '@/components/compte/profile-form'
 import { DeliveryStatusBadge } from '@/components/admin/badges'
 import { formatEstimatedDelivery } from '@/lib/admin/order-format'
 import { formatPrice } from '@/lib/product-format'
+import { PagedList } from '@/components/console/paged'
 
 export const metadata: Metadata = {
   title: 'Mon compte — INOCASA',
@@ -127,7 +128,7 @@ export default async function ComptePage({
             </Link>
           </div>
         ) : (
-          <ul className="compte-order-list">
+          <PagedList className="compte-order-list">
             {orders.map((order) => (
               <li key={order.reference}>
                 <Link href={`/compte/commandes/${order.reference}`} className="compte-order-card">
@@ -152,7 +153,7 @@ export default async function ComptePage({
                 </Link>
               </li>
             ))}
-          </ul>
+          </PagedList>
         )}
       </section>
       )}

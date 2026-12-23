@@ -105,6 +105,53 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   'atelier.annule': 'Atelier annulé',
   'atelier.effectue': 'Atelier effectué (rapport saisi)',
   'atelier.rapport_modifie': "Rapport d'atelier modifié",
+  'boutique.commande_creee': 'Vente enregistrée',
+  'boutique.commande_conseiller': 'Conseiller de la commande modifié',
+  'boutique.livraison_modifiee': 'Statut de livraison modifié',
+  'boutique.livraison_date': 'Date de livraison estimée modifiée',
+  'boutique.paiement_modifie': 'Statut de paiement modifié',
+  'boutique.versement_enregistre': 'Versement enregistré',
+  'boutique.versement_annule': 'Versement annulé',
+  'boutique.effet_encaisse': 'Effet encaissé',
+  'boutique.effet_rejete': 'Effet rejeté',
+  'boutique.effet_retabli': "Rejet d'effet annulé",
+  'boutique.serie_attribuee': 'Numéro de série attribué',
+  'boutique.serie_retiree': 'Numéro de série retiré',
+  'boutique.facture_emise': 'Facture émise',
+  'boutique.facture_ajoutee': 'Facture PDF ajoutée',
+  'boutique.devis_cree': 'Devis créé',
+  'boutique.client_cree': 'Nouveau client créé',
+  'boutique.reclamation_deposee': 'Réclamation déposée',
+  'boutique.reclamation_reponse': 'Réponse à une réclamation',
+  'boutique.reclamation_note': 'Note interne sur une réclamation',
+  'boutique.reclamation_statut': 'Statut de réclamation modifié',
+  'boutique.produit_cree': 'Produit créé',
+  'boutique.produit_modifie': 'Produit modifié',
+  'boutique.produit_archive': 'Produit archivé',
+  'boutique.produit_restaure': 'Produit restauré',
+  'boutique.produit_supprime': 'Produit supprimé',
+  'boutique.produit_photos': 'Photos du produit modifiées',
+  'boutique.stock_ajoute': 'Numéros de série ajoutés au stock',
+  'boutique.stock_facture': 'Facture Vorwerk ajoutée à des numéros de série',
+  'boutique.stock_facture_modifiee': 'Facture Vorwerk d’un numéro de série modifiée',
+  'boutique.stock_supprime': 'Numéro de série supprimé du stock',
+  'boutique.promo_creee': 'Code promo créé',
+  'boutique.promo_activee': 'Code promo activé',
+  'boutique.promo_desactivee': 'Code promo désactivé',
+  'boutique.promo_supprimee': 'Code promo supprimé',
+  'installation.enregistree': 'Installation enregistrée',
+  'installation.retiree': 'Installation retirée',
+  'parrainage.client_reattribue': 'Client affilié réattribué',
+  'staff.cree': "Membre ajouté à l'équipe",
+  'staff.invitation_envoyee': 'Invitation envoyée (équipe)',
+  'staff.acces_modifie': 'Accès modifiés',
+  'staff.nom_modifie': 'Nom modifié',
+  'staff.suspendu': 'Membre suspendu',
+  'staff.reactive': 'Membre réactivé',
+  'staff.active': 'Compte activé (équipe)',
+  'staff.reinitialisation_envoyee': 'Lien de réinitialisation envoyé (équipe)',
+  'staff.retire': "Membre retiré de l'équipe",
+  'staff.mot_de_passe_defini': 'Mot de passe défini (équipe)',
 }
 
 export function activityLabel(action: string): string {
@@ -188,7 +235,7 @@ const adresseField = z
 const villeField = z.string().trim().min(1, 'La ville est obligatoire.').max(80, 'Ville trop longue.')
 
 /** Tunisian postcode: 4 digits. */
-const codePostalField = z
+export const codePostalField = z
   .string()
   .trim()
   .regex(/^[0-9]{4}$/, 'Le code postal doit comporter 4 chiffres.')

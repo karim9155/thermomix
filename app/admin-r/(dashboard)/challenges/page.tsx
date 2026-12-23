@@ -6,6 +6,7 @@ import { CHALLENGE_STATUS_CLASS, CHALLENGE_STATUS_LABELS } from '@/lib/conseille
 import { ChallengeCard } from '@/components/conseiller/challenge-display'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
+import { PagedList } from '@/components/console/paged'
 
 export const metadata = { title: 'Challenges' }
 
@@ -38,7 +39,7 @@ export default async function ChallengesPage() {
       {challenges.length === 0 ? (
         <p className="admin-empty">Aucun challenge pour le moment.</p>
       ) : (
-        <div className="challenge-grid">
+        <PagedList as="div" className="challenge-grid">
           {challenges.map((challenge) => (
             <div key={challenge.id} className="challenge-admin-item">
               <span className={`admin-badge ${CHALLENGE_STATUS_CLASS[challenge.status]}`}>
@@ -47,7 +48,7 @@ export default async function ChallengesPage() {
               <ChallengeCard challenge={challenge} href={`/admin-r/challenges/${challenge.id}`} today={today} />
             </div>
           ))}
-        </div>
+        </PagedList>
       )}
     </div>
   )

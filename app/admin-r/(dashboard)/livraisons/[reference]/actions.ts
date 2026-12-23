@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireStaff } from '@/lib/admin/guard'
+import { logShopAction } from '@/lib/admin/audit'
+import { formatPrice } from '@/lib/product-format'
 import {
   updateDeliveryStatus,
   updateEstimatedDelivery,
@@ -20,6 +22,13 @@ import { cashEffect, setEffectRejected } from '@/lib/admin/effects'
 
 const MAX_INVOICE_SIZE_BYTES = 10 * 1024 * 1024
 
+const DELIVERY_LABELS: Record<DeliveryStatus, string> = {
+  en_preparation: 'En préparation',
+  en_cours_de_livraison: 'En cours de livraison',
+  livree: 'Livrée',
+  annulee: 'Annulée',
+}
+
 export type UpdateDeliveryStatusState = { error?: string; success?: boolean }
 
 export async function updateDeliveryStatusAction(
@@ -29,6 +38,7 @@ export async function updateDeliveryStatusAction(
   try {
     const admin = await requireStaff('commandes')
     await updateDeliveryStatus(reference, newStatus, admin.id)
+    await logShopAction(admin, 'boutique.livraison_modifiee', { type: 'commande', id: reference }, { info: DELIVERY_LABELS[newStatus] })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -51,6 +61,7 @@ export async function updatePaymentStatusAction(
   try {
     const admin = await requireStaff('commandes')
     await updatePaymentStatus(reference, paid, admin.id)
+    await logShopAction(admin, 'boutique.paiement_modifie', { type: 'commande', id: reference }, { info: paid ? 'Payée' : 'Non payée' })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -72,7 +83,7 @@ export async function uploadOrderInvoiceAction(
   formData: FormData,
 ): Promise<UploadOrderInvoiceState> {
   try {
-    await requireStaff('commandes')
+    const admin = await requireStaff('commandes')
 
     const file = formData.get('file')
     if (!(file instanceof File) || file.size === 0) {
@@ -86,6 +97,7 @@ export async function uploadOrderInvoiceAction(
     }
 
     await uploadOrderInvoice(reference, file)
+    await logShopAction(admin, 'boutique.facture_ajoutee', { type: 'commande', id: reference })
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Échec de l'envoi." }
   }
@@ -103,6 +115,7 @@ export async function updateEstimatedDeliveryAction(
   try {
     const admin = await requireStaff('commandes')
     await updateEstimatedDelivery(reference, estimatedDelivery, admin.id)
+    await logShopAction(admin, 'boutique.livraison_date', { type: 'commande', id: reference }, { info: estimatedDelivery })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -127,6 +140,7 @@ export async function reassignOrderAdvisorAction(
   try {
     const admin = await requireStaff('commandes')
     await reassignWebOrder(reference, advisorId || null, { id: admin.id, role: 'admin' })
+    await logShopAction(admin, 'boutique.commande_conseiller', { type: 'commande', id: reference }, { info: advisorId ? '' : 'Conseiller retiré' })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -153,6 +167,12 @@ async function orderIdFor(reference: string): Promise<string> {
   return data.id
 }
 
+/** The serial number, for the history. */
+async function serialOf(unitId: string): Promise<string | null> {
+  const { data } = await createAdminClient().from('product_units').select('serial_number').eq('id', unitId).maybeSingle()
+  return data?.serial_number ?? null
+}
+
 function revalidateSerialPaths(reference: string) {
   revalidatePath(`/admin-r/livraisons/${reference}`)
   revalidatePath('/admin-r')
@@ -163,8 +183,9 @@ function revalidateSerialPaths(reference: string) {
 export async function assignUnitAction(reference: string, unitId: string): Promise<SerialState> {
   if (!z.uuid().safeParse(unitId).success) return { error: 'Numéro invalide.' }
   try {
-    await requireStaff('commandes')
+    const admin = await requireStaff('commandes')
     await assignUnit(await orderIdFor(reference), unitId)
+    await logShopAction(admin, 'boutique.serie_attribuee', { type: 'commande', id: reference }, { info: await serialOf(unitId) })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -176,8 +197,9 @@ export async function assignUnitAction(reference: string, unitId: string): Promi
 export async function releaseUnitAction(reference: string, unitId: string): Promise<SerialState> {
   if (!z.uuid().safeParse(unitId).success) return { error: 'Numéro invalide.' }
   try {
-    await requireStaff('commandes')
+    const admin = await requireStaff('commandes')
     await releaseUnit(await orderIdFor(reference), unitId)
+    await logShopAction(admin, 'boutique.serie_retiree', { type: 'commande', id: reference }, { info: await serialOf(unitId) })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -204,6 +226,7 @@ export async function generateInvoiceAction(
     // Millimes at most, like every amount on the invoice.
     const invoice = await issueInvoice(reference, Math.round(discount * 1000) / 1000, admin.id)
     number = invoice.number
+    await logShopAction(admin, 'boutique.facture_emise', { type: 'commande', id: reference }, { info: `Facture N° ${number}` })
   } catch (error) {
     if (error instanceof z.ZodError) return { error: 'Remise invalide.' }
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -245,6 +268,7 @@ export async function recordPaymentAction(reference: string, input: PaymentInput
   try {
     const admin = await requireStaff('commandes')
     await recordPayment(reference, input, admin.id)
+    await logShopAction(admin, 'boutique.versement_enregistre', { type: 'commande', id: reference }, { info: formatPrice(input.amount) })
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -259,6 +283,7 @@ export async function cancelPaymentAction(reference: string, paymentId: string, 
   try {
     const admin = await requireStaff('commandes')
     await cancelPayment(reference, paymentId, reason, admin.id)
+    await logShopAction(admin, 'boutique.versement_annule', { type: 'commande', id: reference }, { motif: reason })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -282,6 +307,7 @@ export async function cashEffectAction(reference: string, effectId: string, paid
   try {
     const admin = await requireStaff('commandes')
     await cashEffect(reference, effectId, paidOn, admin.id)
+    await logShopAction(admin, 'boutique.effet_encaisse', { type: 'commande', id: reference })
   } catch (error) {
     if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? 'Données invalides.' }
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -292,8 +318,9 @@ export async function cashEffectAction(reference: string, effectId: string, paid
 
 export async function setEffectRejectedAction(reference: string, effectId: string, note: string | null): Promise<PaymentState> {
   try {
-    await requireStaff('commandes')
+    const admin = await requireStaff('commandes')
     await setEffectRejected(reference, effectId, note)
+    await logShopAction(admin, note === null ? 'boutique.effet_retabli' : 'boutique.effet_rejete', { type: 'commande', id: reference }, { motif: note })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }

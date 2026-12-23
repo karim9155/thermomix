@@ -13,7 +13,8 @@ import {
   reorderProductImages,
   getProductSlugBySku,
 } from '@/lib/admin/products'
-import { addUnits, deleteUnit } from '@/lib/admin/units'
+import { addUnits, deleteUnit, setUnitInvoice } from '@/lib/admin/units'
+import { logShopAction } from '@/lib/admin/audit'
 
 export type ActionState = { error?: string; success?: boolean }
 
@@ -45,12 +46,13 @@ async function revalidateProductImagePaths(sku: string) {
 
 export async function createProductAction(values: ProductFormValues): Promise<ActionState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     const parsed = productFormSchema.safeParse(values)
     if (!parsed.success) {
       return { error: 'Le formulaire contient des erreurs.' }
     }
     await createProduct(parsed.data)
+    await logShopAction(staff, 'boutique.produit_cree', { type: 'produit', id: parsed.data.sku }, { objet: parsed.data.name })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -66,12 +68,13 @@ export async function updateProductAction(
   values: ProductFormValues,
 ): Promise<ActionState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     const parsed = productFormSchema.safeParse(values)
     if (!parsed.success) {
       return { error: 'Le formulaire contient des erreurs.' }
     }
     await updateProduct(sku, parsed.data)
+    await logShopAction(staff, 'boutique.produit_modifie', { type: 'produit', id: parsed.data.sku }, { objet: parsed.data.name })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -95,8 +98,9 @@ export async function setArchivedAction(
   archived: boolean,
 ): Promise<ActionState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     await setProductArchived(sku, archived)
+    await logShopAction(staff, archived ? 'boutique.produit_archive' : 'boutique.produit_restaure', { type: 'produit', id: sku })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -108,8 +112,9 @@ export async function setArchivedAction(
 
 export async function hardDeleteProductAction(sku: string, slug: string): Promise<ActionState> {
   try {
-    await requireFlag('hard_delete', 'produits', 'write')
+    const staff = await requireFlag('hard_delete', 'produits', 'write')
     await hardDeleteProduct(sku)
+    await logShopAction(staff, 'boutique.produit_supprime', { type: 'produit', id: sku })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -123,7 +128,7 @@ export type UploadImageState = { error?: string; success?: boolean }
 
 export async function uploadProductImageAction(formData: FormData): Promise<UploadImageState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     const productId = String(formData.get('productId') ?? '')
     const sku = String(formData.get('sku') ?? '')
     const file = formData.get('file')
@@ -133,6 +138,7 @@ export async function uploadProductImageAction(formData: FormData): Promise<Uplo
     }
 
     await addProductImage(productId, sku, file)
+    await logShopAction(staff, 'boutique.produit_photos', { type: 'produit', id: sku }, { info: 'Photo ajoutée' })
     await revalidateProductImagePaths(sku)
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Échec de l'envoi." }
@@ -146,8 +152,9 @@ export async function deleteProductImageAction(
   sku: string,
 ): Promise<ActionState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     await deleteProductImage(imageId)
+    await logShopAction(staff, 'boutique.produit_photos', { type: 'produit', id: sku }, { info: 'Photo supprimée' })
     await revalidateProductImagePaths(sku)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -162,8 +169,9 @@ export async function reorderProductImagesAction(
   sku: string,
 ): Promise<ActionState> {
   try {
-    await requireStaff('produits')
+    const staff = await requireStaff('produits')
     await reorderProductImages(productId, orderedImageIds)
+    await logShopAction(staff, 'boutique.produit_photos', { type: 'produit', id: sku }, { info: 'Ordre modifié' })
     await revalidateProductImagePaths(sku)
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
@@ -176,7 +184,7 @@ export async function reorderProductImagesAction(
 
 export type AddUnitsState = {
   error?: string
-  result?: { added: number; duplicates: string[]; invalid: string[] }
+  result?: { added: number; completed: number; duplicates: string[]; invalid: string[] }
 }
 
 /**
@@ -187,15 +195,36 @@ export async function addUnitsAction(
   sku: string,
   serialsText: string,
   receivedAt: string,
+  vorwerkInvoice: string,
 ): Promise<AddUnitsState> {
+  const supplierInvoice = vorwerkInvoice.trim()
+  if (supplierInvoice.length > 60) return { error: 'Numéro de facture Vorwerk trop long.' }
   if (receivedAt && !/^\d{4}-\d{2}-\d{2}$/.test(receivedAt)) return { error: 'Date invalide.' }
   const serials = serialsText.split(/[\r\n,;]+/)
   if (serials.length > 2000) return { error: 'Pas plus de 2 000 numéros à la fois.' }
 
   let result: AddUnitsState['result']
   try {
-    await requireStaff('produits')
-    result = await addUnits(sku, serials, receivedAt || null)
+    const staff = await requireStaff('produits')
+    result = await addUnits(sku, serials, receivedAt || null, supplierInvoice || null)
+    if (result.completed > 0) {
+      await logShopAction(
+        staff,
+        'boutique.stock_facture',
+        { type: 'produit', id: sku },
+        { info: `${result.completed} numéro(s) · facture Vorwerk ${supplierInvoice}` },
+      )
+    }
+    if (result.added > 0) {
+      await logShopAction(
+        staff,
+        'boutique.stock_ajoute',
+        { type: 'produit', id: sku },
+        {
+          info: `${result.added} numéro(s)${supplierInvoice ? ` · facture Vorwerk ${supplierInvoice}` : ''}`,
+        },
+      )
+    }
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }
@@ -204,10 +233,36 @@ export async function addUnitsAction(
   return { result }
 }
 
+export async function setUnitInvoiceAction(
+  sku: string,
+  unitId: string,
+  vorwerkInvoice: string,
+): Promise<ActionState> {
+  const invoice = vorwerkInvoice.trim()
+  if (invoice.length > 60) return { error: 'Numéro de facture Vorwerk trop long.' }
+
+  try {
+    const staff = await requireStaff('produits')
+    const { serialNumber } = await setUnitInvoice(sku, unitId, invoice || null)
+    await logShopAction(
+      staff,
+      'boutique.stock_facture_modifiee',
+      { type: 'produit', id: sku },
+      { info: `${serialNumber} · ${invoice ? `facture Vorwerk ${invoice}` : 'facture Vorwerk retirée'}` },
+    )
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
+  }
+
+  revalidatePath(`/admin-r/produits/${sku}`)
+  return { success: true }
+}
+
 export async function deleteUnitAction(sku: string, unitId: string): Promise<ActionState> {
   try {
-    await requireStaff('produits')
-    await deleteUnit(unitId)
+    const staff = await requireStaff('produits')
+    const { serialNumber } = await deleteUnit(unitId)
+    await logShopAction(staff, 'boutique.stock_supprime', { type: 'produit', id: sku }, { info: serialNumber })
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
   }

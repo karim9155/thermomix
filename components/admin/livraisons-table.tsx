@@ -12,8 +12,16 @@ import {
 import { PaymentStatusBadge, paymentMethodLabel } from '@/components/admin/badges'
 import { DeliveryStatusControl } from '@/components/admin/delivery-status-control'
 import { formatPrice } from '@/lib/product-format'
+import { PagedBody } from '@/components/console/paged'
 
 type Tab = 'toutes' | DeliveryStatus
+
+/** Advisor filter: the shop's own sales. */
+const SHOP = '(boutique)'
+
+const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' })
+/** YYYY-MM-DD in Tunis, comparable with a date input. */
+const tunisDay = (iso: string) => dayFormatter.format(new Date(iso))
 
 const TAB_LABELS: Record<Tab, string> = {
   toutes: 'Toutes',
@@ -34,34 +42,61 @@ const dateFormatter = new Intl.DateTimeFormat('fr-TN', {
 export function LivraisonsTable({ orders }: { orders: AdminOrderListItem[] }) {
   const [tab, setTab] = useState<Tab>('toutes')
   const [query, setQuery] = useState('')
+  const [payment, setPayment] = useState('')
+  const [method, setMethod] = useState('')
+  const [advisor, setAdvisor] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+
+  const advisors = useMemo(
+    () => [...new Set(orders.map((item) => item.advisorName).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [orders],
+  )
+  const methods = useMemo(
+    () => [...new Set(orders.map((item) => item.paymentMethod).filter(Boolean))].sort((a, b) => paymentMethodLabel(a).localeCompare(paymentMethodLabel(b), "fr")),
+    [orders],
+  )
+
+  // Everything but the delivery tab, so the tab counts follow the filters.
+  const matching = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    return orders.filter((order) => {
+      if (payment && order.status !== payment) return false
+      if (method && order.paymentMethod !== method) return false
+      if (advisor === SHOP ? order.advisorName : advisor && order.advisorName !== advisor) return false
+      if (from || to) {
+        const day = tunisDay(order.createdAt)
+        if ((from && day < from) || (to && day > to)) return false
+      }
+      return (
+        !term ||
+        [order.reference, `${order.prenom} ${order.nom}`, `${order.nom} ${order.prenom}`, order.telephone]
+          .join('|')
+          .toLowerCase()
+          .includes(term)
+      )
+    })
+  }, [orders, query, payment, method, advisor, from, to])
 
   const counts = useMemo(() => {
     const counts: Record<Tab, number> = {
-      toutes: orders.length,
+      toutes: matching.length,
       en_preparation: 0,
       en_cours_de_livraison: 0,
       livree: 0,
       annulee: 0,
     }
-    for (const order of orders) {
+    for (const order of matching) {
       counts[order.deliveryStatus]++
     }
     return counts
-  }, [orders])
+  }, [matching])
 
-  const visible = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return orders.filter((order) => {
-      if (tab !== 'toutes' && order.deliveryStatus !== tab) return false
-      if (!term) return true
-      return (
-        order.reference.toLowerCase().includes(term) ||
-        order.nom.toLowerCase().includes(term) ||
-        order.prenom.toLowerCase().includes(term) ||
-        order.telephone.toLowerCase().includes(term)
-      )
-    })
-  }, [orders, tab, query])
+  const visible = useMemo(
+    () => (tab === 'toutes' ? matching : matching.filter((order) => order.deliveryStatus === tab)),
+    [matching, tab],
+  )
+
 
   return (
     <div>
@@ -88,6 +123,35 @@ export function LivraisonsTable({ orders }: { orders: AdminOrderListItem[] }) {
         </div>
       </div>
 
+      <div className="client-filters list-filters">
+        <select aria-label="Statut du paiement" value={payment} onChange={(event) => setPayment(event.target.value)}>
+          <option value="">Tous les paiements</option>
+          <option value="payee">Payées</option>
+          <option value="en_attente">En attente de paiement</option>
+          <option value="annulee">Paiement annulé</option>
+        </select>
+        <select aria-label="Mode de paiement" value={method} onChange={(event) => setMethod(event.target.value)}>
+          <option value="">Tous les modes</option>
+          {methods.map((value) => (<option key={value} value={value}>{paymentMethodLabel(value)}</option>))}
+        </select>
+        <select aria-label="Conseiller" value={advisor} onChange={(event) => setAdvisor(event.target.value)}>
+          <option value="">Tous les conseillers</option>
+          <option value={SHOP}>InoCasa (sans conseiller)</option>
+          {advisors.map((value) => (<option key={value}>{value}</option>))}
+        </select>
+        <label className="list-date">
+          Du <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
+        </label>
+        <label className="list-date">
+          au <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
+        </label>
+          {payment || method || advisor || from || to ? (
+            <button type="button" className="list-reset" onClick={() => { setPayment(''); setMethod(''); setAdvisor(''); setFrom(''); setTo('') }}>
+              Effacer les filtres
+            </button>
+          ) : null}
+      </div>
+
       {visible.length === 0 ? (
         <p className="admin-empty">Aucune commande ne correspond.</p>
       ) : (
@@ -110,7 +174,7 @@ export function LivraisonsTable({ orders }: { orders: AdminOrderListItem[] }) {
               <th>Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <PagedBody resetKey={[tab, query, payment, method, advisor, from, to].join('|')}>
             {visible.map((order) => (
               <tr key={order.reference}>
                 <td>
@@ -162,7 +226,7 @@ export function LivraisonsTable({ orders }: { orders: AdminOrderListItem[] }) {
                 </td>
               </tr>
             ))}
-          </tbody>
+          </PagedBody>
         </table>
         </div>
       )}

@@ -185,9 +185,15 @@ export default async function LivraisonDetailPage({
               <div>
                 <dt>{order.deliveryMethod === 'boutique' ? 'Adresse de retrait' : 'Adresse'}</dt>
                 <dd>
-                  {order.adresse}, {order.ville}, {order.gouvernorat}
+                  {[order.adresse, order.ville, order.gouvernorat].filter(Boolean).join(', ')}
                 </dd>
               </div>
+              {order.clientAddress ? (
+                <div>
+                  <dt>Adresse du client</dt>
+                  <dd>{order.clientAddress}</dd>
+                </div>
+              ) : null}
               {order.notes ? (
                 <div>
                   <dt>Notes</dt>

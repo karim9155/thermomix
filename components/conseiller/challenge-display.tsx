@@ -9,6 +9,7 @@ import {
   type RankingRow,
 } from '@/lib/conseiller/format'
 import { formatDay } from '@/components/conseiller/sale-summary'
+import { PagedBody } from '@/components/console/paged'
 
 // Presentational pieces for challenges, shared by the admin pages and
 // the advisors' wall (H3, H4). Server Components.
@@ -141,7 +142,7 @@ export function RankingTable({
             {challenge.target !== null ? <th>Seuil</th> : null}
           </tr>
         </thead>
-        <tbody>
+        <PagedBody>
           {[...shown, ...(mineHidden ? [mine] : [])].map((row) => (
             <tr key={row.advisorId} className={row.advisorId === highlightId ? 'ranking-me' : undefined}>
               <td>{row.rank}</td>
@@ -158,7 +159,7 @@ export function RankingTable({
               ) : null}
             </tr>
           ))}
-        </tbody>
+        </PagedBody>
       </table>
     </div>
   )

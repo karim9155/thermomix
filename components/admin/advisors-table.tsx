@@ -6,6 +6,7 @@ import { Search } from 'lucide-react'
 import type { AdvisorListItem } from '@/lib/conseiller/network'
 import { ADVISOR_STATUSES, dateFormatter, type AdvisorStatus } from '@/lib/conseiller/format'
 import { AdvisorStatusBadge } from '@/components/conseiller/badges'
+import { PagedBody } from '@/components/console/paged'
 
 type Tab = 'tous' | AdvisorStatus
 
@@ -21,6 +22,16 @@ const TABS: Tab[] = ['tous', ...ADVISOR_STATUSES]
 export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
   const [tab, setTab] = useState<Tab>('tous')
   const [query, setQuery] = useState('')
+  const [grade, setGrade] = useState('')
+  const [region, setRegion] = useState('')
+  const grades = useMemo(
+    () => [...new Set(advisors.map((item) => item.gradeName).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [advisors],
+  )
+  const regions = useMemo(
+    () => [...new Set(advisors.map((item) => item.region).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
+    [advisors],
+  )
 
   const counts = useMemo(() => {
     const counts: Record<Tab, number> = { tous: advisors.length, actif: 0, invite: 0, suspendu: 0 }
@@ -32,6 +43,8 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
     const term = query.trim().toLowerCase()
     return advisors.filter((advisor) => {
       if (tab !== 'tous' && advisor.status !== tab) return false
+      if (grade && advisor.gradeName !== grade) return false
+      if (region && advisor.region !== region) return false
       if (!term) return true
       return [
         advisor.matricule,
@@ -46,7 +59,7 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
         .toLowerCase()
         .includes(term)
     })
-  }, [advisors, tab, query])
+  }, [advisors, tab, query, grade, region])
 
   return (
     <div>
@@ -73,6 +86,17 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
         </div>
       </div>
 
+      <div className="client-filters list-filters">
+        <select aria-label="Grade" value={grade} onChange={(event) => setGrade(event.target.value)}>
+          <option value="">Tous les grades</option>
+          {grades.map((value) => (<option key={value}>{value}</option>))}
+        </select>
+        <select aria-label="Région" value={region} onChange={(event) => setRegion(event.target.value)}>
+          <option value="">Toutes les régions</option>
+          {regions.map((value) => (<option key={value}>{value}</option>))}
+        </select>
+      </div>
+
       {visible.length === 0 ? (
         <p className="admin-empty">Aucun conseiller ne correspond.</p>
       ) : (
@@ -91,7 +115,7 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
                 <th>Depuis</th>
               </tr>
             </thead>
-            <tbody>
+            <PagedBody resetKey={[tab, query, grade, region].join('|')}>
               {visible.map((advisor) => (
                 <tr key={advisor.id}>
                   <td>{advisor.matricule}</td>
@@ -115,7 +139,7 @@ export function AdvisorsTable({ advisors }: { advisors: AdvisorListItem[] }) {
                   <td>{dateFormatter.format(new Date(advisor.createdAt))}</td>
                 </tr>
               ))}
-            </tbody>
+            </PagedBody>
           </table>
         </div>
       )}

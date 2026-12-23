@@ -82,6 +82,7 @@ export type ClientContact = {
   adresse: string
   ville: string
   gouvernorat: string
+  codePostal: string
 }
 
 export type ClientDetail = ClientListItem & {
@@ -134,6 +135,11 @@ type OrderRow = {
   user_id: string | null
   client_id: string | null
   cin_mf: string | null
+  advisor_id: string | null
+  client_adresse: string | null
+  client_ville: string | null
+  client_gouvernorat: string | null
+  client_code_postal: string | null
 }
 
 /** An advisor's client or prospect (the `clients` table). */
@@ -194,7 +200,7 @@ async function loadOrders(): Promise<OrderRow[]> {
     supabase
       .from('orders')
       .select(
-        'id, reference, created_at, prenom, nom, telephone, email, adresse, ville, gouvernorat, total_ttc, timbre_fiscal, delivery_fee, status, delivery_status, payment_method, delivery_method, source, user_id, client_id, cin_mf',
+        'id, reference, created_at, prenom, nom, telephone, email, adresse, ville, gouvernorat, total_ttc, timbre_fiscal, delivery_fee, status, delivery_status, payment_method, delivery_method, source, user_id, client_id, cin_mf, advisor_id, client_adresse, client_ville, client_gouvernorat, client_code_postal',
       )
       .or('source.eq.web,invoiced_at.not.is.null')
       .order('created_at', { ascending: false })
@@ -491,12 +497,14 @@ type ClientExtras = {
 
 /**
  * The advisor following a client: whoever owns their client record, else
- * the advisor their account is attributed to.
+ * the advisor their account is attributed to, else the one credited with
+ * their latest order (a sale typed in by the shop with an advisor's code).
  */
 function advisorOf(group: Group, data: AdvisorData): ClientListItem['advisor'] {
   const id =
     group.record?.advisor_id ??
-    (group.account ? data.attributions.get(group.account.userId)?.advisor_id : undefined)
+    (group.account ? data.attributions.get(group.account.userId)?.advisor_id : undefined) ??
+    group.orders.find((order) => order.advisor_id && !isCancelled(order))?.advisor_id
   if (!id) return null
   return { id, name: data.advisorNames.get(id) || '—' }
 }
@@ -521,8 +529,19 @@ function toListItem(group: Group, data: AdvisorData): ClientListItem & ClientExt
 
   // An in-store order carries the shop's address, not the client's, so the
   // address comes from the profile, the advisor's record or the latest
-  // home delivery.
-  const home = orders.find((order) => order.delivery_method !== 'boutique')
+  // order that says where they live: typed by the admin, or a home delivery.
+  const latestHome = orders.find(
+    (order) => order.client_adresse || order.client_ville || order.delivery_method !== 'boutique',
+  )
+  const home = latestHome
+    ? latestHome.client_adresse || latestHome.client_ville
+      ? {
+          adresse: latestHome.client_adresse ?? '',
+          ville: latestHome.client_ville ?? '',
+          gouvernorat: latestHome.client_gouvernorat ?? '',
+        }
+      : { adresse: latestHome.adresse, ville: latestHome.ville, gouvernorat: latestHome.gouvernorat }
+    : undefined
   const place = profile?.adresse
     ? { adresse: profile.adresse, ville: profile.ville, gouvernorat: profile.gouvernorat }
     : record?.adresse
@@ -534,7 +553,12 @@ function toListItem(group: Group, data: AdvisorData): ClientListItem & ClientExt
             ville: profile?.ville || record?.ville || '',
             gouvernorat: profile?.gouvernorat || record?.gouvernorat || '',
           }
-  const adresse = [place.adresse, place.ville, place.gouvernorat].filter(Boolean).join(', ')
+  // Only orders hold a postcode; kept only when it is for the same town.
+  const codePostal =
+    orders.find((order) => order.client_code_postal && (order.client_ville ?? '') === place.ville)?.client_code_postal ?? ''
+  const adresse = [place.adresse, [codePostal, place.ville].filter(Boolean).join(' '), place.gouvernorat]
+    .filter(Boolean)
+    .join(', ')
 
   return {
     id: group.id,
@@ -553,7 +577,7 @@ function toListItem(group: Group, data: AdvisorData): ClientListItem & ClientExt
     telephones,
     emails,
     adresse,
-    contact: { prenom, nom, ...place },
+    contact: { prenom, nom, ...place, codePostal },
   }
 }
 

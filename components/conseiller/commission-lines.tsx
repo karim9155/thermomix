@@ -5,6 +5,7 @@ import {
   type CommissionEntry,
 } from '@/lib/conseiller/format'
 import { formatDay } from '@/components/conseiller/sale-summary'
+import { PagedBody } from '@/components/console/paged'
 
 /**
  * Ledger lines, one per gain or correction (G5). Server Component shared
@@ -38,7 +39,7 @@ export function CommissionLines({
               <th className="advisor-num">Montant</th>
             </tr>
           </thead>
-          <tbody>
+          <PagedBody>
             {entries.map((entry) => (
               <tr key={entry.id}>
                 <td>{formatDay(entry.eventDate)}</td>
@@ -59,7 +60,7 @@ export function CommissionLines({
                 </td>
               </tr>
             ))}
-          </tbody>
+          </PagedBody>
         </table>
       </div>
       <div className="admin-totals">

@@ -6,6 +6,7 @@ import {
   formatAmount,
   type Workshop,
 } from '@/lib/conseiller/format'
+import { PagedBody } from '@/components/console/paged'
 
 // Presentational pieces for workshops, shared by the advisor's pages and
 // the admin's (E6, E7, E8). Server Components.
@@ -53,7 +54,7 @@ export function WorkshopsTable({
             <th>Statut</th>
           </tr>
         </thead>
-        <tbody>
+        <PagedBody>
           {workshops.map((workshop) => (
             <tr key={workshop.id}>
               <td>
@@ -79,7 +80,7 @@ export function WorkshopsTable({
               </td>
             </tr>
           ))}
-        </tbody>
+        </PagedBody>
       </table>
     </div>
   )
