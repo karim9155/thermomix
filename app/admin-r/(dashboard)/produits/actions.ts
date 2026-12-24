@@ -13,7 +13,7 @@ import {
   reorderProductImages,
   getProductSlugBySku,
 } from '@/lib/admin/products'
-import { addUnits, deleteUnit, setUnitInvoice } from '@/lib/admin/units'
+import { addUnits, deleteUnit, setUnitInvoice, setUnitOffSale } from '@/lib/admin/units'
 import { logShopAction } from '@/lib/admin/audit'
 
 export type ActionState = { error?: string; success?: boolean }
@@ -255,6 +255,33 @@ export async function setUnitInvoiceAction(
   }
 
   revalidatePath(`/admin-r/produits/${sku}`)
+  return { success: true }
+}
+
+/** Off sale with a reason, or (null) back on the shelf. */
+export async function setUnitOffSaleAction(
+  sku: string,
+  unitId: string,
+  reason: string | null,
+): Promise<ActionState> {
+  const note = reason?.trim() ?? null
+  if (note === '') return { error: 'Indiquez pourquoi cet appareil n’est pas à vendre.' }
+  if (note && note.length > 200) return { error: 'Motif trop long.' }
+
+  try {
+    const staff = await requireStaff('produits')
+    const { serialNumber } = await setUnitOffSale(sku, unitId, note)
+    await logShopAction(
+      staff,
+      note ? 'boutique.stock_hors_vente' : 'boutique.stock_remis_en_vente',
+      { type: 'produit', id: sku },
+      { info: note ? `${serialNumber} · ${note}` : serialNumber },
+    )
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Une erreur est survenue.' }
+  }
+
+  await revalidateProductImagePaths(sku)
   return { success: true }
 }
 

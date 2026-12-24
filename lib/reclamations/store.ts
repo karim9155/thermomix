@@ -283,6 +283,12 @@ export async function getComplaint(id: string, viewer: Viewer): Promise<Complain
 
 // ---------- THREAD AND STATUS ----------
 
+/** Whose complaint it is and what about, for the history. */
+export async function complaintLabel(id: string): Promise<string | null> {
+  const { data } = await createAdminClient().from('complaints').select('client_name, subject').eq('id', id).maybeSingle()
+  return data ? `${data.client_name} — ${data.subject}` : null
+}
+
 export async function addComplaintMessage(
   id: string,
   input: z.input<typeof messageSchema>,

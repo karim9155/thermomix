@@ -33,13 +33,36 @@ export async function logShopAction(
   })
 }
 
+/**
+ * Records something a customer did from their account. The table only
+ * knows the roles conseiller / admin / systeme, so the entry is stored as
+ * 'systeme' and marked in its details; listAudit() turns it back into
+ * 'client'.
+ */
+export async function logCustomerAction(
+  customer: { id: string; name: string },
+  action: `boutique.${string}`,
+  entity: { type: ShopEntity; id: string },
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  await logActivity({
+    actorId: customer.id,
+    actorRole: 'systeme',
+    advisorId: null,
+    action,
+    entityType: entity.type,
+    entityId: entity.id,
+    details: { ...details, acteur: customer.name || 'Client', compte: 'client' },
+  })
+}
+
 // ---------- READING ----------
 
 export type AuditEntry = {
   id: number
   createdAt: string
   actorName: string
-  actorRole: ActorRole
+  actorRole: ActorRole | 'client'
   action: string
   entityType: string | null
   entityId: string | null
@@ -114,14 +137,17 @@ export async function listAudit(options: {
     // The name saved with the entry is what still identifies a member
     // removed from the team since.
     const saved = typeof details.acteur === 'string' ? details.acteur : null
-    const actorName = row.actor_id
-      ? (staffNames.get(row.actor_id) ?? advisorNames.get(row.actor_id) ?? saved ?? 'Compte supprimé')
-      : 'Système'
+    const isCustomer = details.compte === 'client'
+    const actorName = isCustomer
+      ? (saved ?? 'Client')
+      : row.actor_id
+        ? (staffNames.get(row.actor_id) ?? advisorNames.get(row.actor_id) ?? saved ?? 'Compte supprimé')
+        : 'Système'
     return {
       id: row.id,
       createdAt: row.created_at,
       actorName,
-      actorRole: row.actor_role,
+      actorRole: isCustomer ? 'client' : row.actor_role,
       action: row.action,
       entityType: row.entity_type,
       entityId: row.entity_id,

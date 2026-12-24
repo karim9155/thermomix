@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireAdvisor } from '@/lib/conseiller/guard'
 import { logActivity } from '@/lib/conseiller/activity'
-import { addComplaintMessage, createComplaint, type ComplaintInput, type Viewer } from '@/lib/reclamations/store'
+import { addComplaintMessage, complaintLabel, createComplaint, type ComplaintInput, type Viewer } from '@/lib/reclamations/store'
 
 async function advisorViewer(): Promise<Viewer> {
   const advisor = await requireAdvisor()
@@ -43,7 +43,19 @@ export async function fileAdvisorComplaintAction(input: ComplaintInput): Promise
 
 export async function replyAdvisorComplaintAction(id: string, body: string): Promise<{ error?: string }> {
   try {
-    await addComplaintMessage(id, { body }, await advisorViewer())
+    const viewer = await advisorViewer()
+    await addComplaintMessage(id, { body }, viewer)
+    if (viewer.kind === 'conseiller') {
+      await logActivity({
+        actorId: viewer.advisorId,
+        actorRole: 'conseiller',
+        advisorId: viewer.advisorId,
+        action: 'boutique.reclamation_reponse',
+        entityType: 'reclamation',
+        entityId: id,
+        details: { objet: await complaintLabel(id) },
+      })
+    }
   } catch (error) {
     return { error: message(error) }
   }

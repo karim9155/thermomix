@@ -2314,6 +2314,12 @@ footer {
   flex-basis: 100%;
   margin: 0;
 }
+.units-off-sale {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
 .units-delete {
   border: 0;
   background: transparent;

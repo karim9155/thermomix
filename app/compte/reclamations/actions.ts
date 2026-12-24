@@ -4,9 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { getCustomer } from '@/lib/compte/guard'
-import { addComplaintMessage, createComplaint, type ComplaintInput, type Viewer } from '@/lib/reclamations/store'
+import { logCustomerAction } from '@/lib/admin/audit'
+import { addComplaintMessage, complaintLabel, createComplaint, type ComplaintInput, type Viewer } from '@/lib/reclamations/store'
 
-async function clientViewer(): Promise<Viewer> {
+async function clientViewer(): Promise<Extract<Viewer, { kind: 'client' }>> {
   const customer = await getCustomer()
   if (!customer) throw new Error('Connectez-vous pour continuer.')
   return { kind: 'client', userId: customer.id, name: `${customer.prenom} ${customer.nom}`.trim() }
@@ -20,7 +21,14 @@ function message(error: unknown): string {
 export async function fileComplaintAction(input: ComplaintInput): Promise<{ error?: string }> {
   let id: string
   try {
-    id = await createComplaint(input, await clientViewer())
+    const viewer = await clientViewer()
+    id = await createComplaint(input, viewer)
+    await logCustomerAction(
+      { id: viewer.userId, name: viewer.name },
+      'boutique.reclamation_deposee',
+      { type: 'reclamation', id },
+      { objet: await complaintLabel(id) },
+    )
   } catch (error) {
     return { error: message(error) }
   }
@@ -31,7 +39,14 @@ export async function fileComplaintAction(input: ComplaintInput): Promise<{ erro
 
 export async function replyComplaintAction(id: string, body: string): Promise<{ error?: string }> {
   try {
-    await addComplaintMessage(id, { body }, await clientViewer())
+    const viewer = await clientViewer()
+    await addComplaintMessage(id, { body }, viewer)
+    await logCustomerAction(
+      { id: viewer.userId, name: viewer.name },
+      'boutique.reclamation_reponse',
+      { type: 'reclamation', id },
+      { objet: await complaintLabel(id) },
+    )
   } catch (error) {
     return { error: message(error) }
   }

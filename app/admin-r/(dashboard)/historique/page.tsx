@@ -41,6 +41,7 @@ const TYPES: Record<string, { label: string; prefixes: readonly string[] }> = {
 const ROLE_LABELS: Record<AuditEntry['actorRole'], string> = {
   admin: 'Équipe',
   conseiller: 'Conseiller',
+  client: 'Client',
   systeme: 'Automatique',
 }
 

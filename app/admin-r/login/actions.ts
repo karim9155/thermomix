@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase/admin-auth'
 import { homeHrefFor } from '@/lib/admin/guard'
 import { markStaffActivated } from '@/lib/admin/staff'
+import { logActivity } from '@/lib/conseiller/activity'
 import { isStaffRole, normalizePermissions } from '@/lib/admin/permissions'
 
 const loginSchema = z.object({
@@ -70,6 +71,15 @@ export async function login(_prevState: LoginState, formData: FormData): Promise
     await supabase.auth.signOut()
     return { error: GENERIC_ERROR }
   }
+
+  await logActivity({
+    actorId: data.user.id,
+    actorRole: 'admin',
+    advisorId: null,
+    action: 'staff.connexion',
+    entityType: 'admin_user',
+    entityId: data.user.id,
+  })
 
   redirect(
     homeHrefFor({ role: adminRow.role, permissions: normalizePermissions(adminRow.permissions) }),

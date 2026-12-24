@@ -7,12 +7,19 @@ import {
   addUnitsAction,
   deleteUnitAction,
   setUnitInvoiceAction,
+  setUnitOffSaleAction,
   type AddUnitsState,
 } from '@/app/admin-r/(dashboard)/produits/actions'
-import type { ProductUnit } from '@/lib/admin/units'
+import type { ProductUnit, UnitStatus } from '@/lib/admin/units'
 import { PagedBody } from '@/components/console/paged'
 
 const dateFormatter = new Intl.DateTimeFormat('fr-TN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+const STATUS_BADGES: Record<UnitStatus, { label: string; tone: string }> = {
+  en_stock: { label: 'En stock', tone: 'badge-green' },
+  vendu: { label: 'Vendu', tone: 'badge-gray' },
+  hors_vente: { label: 'Hors vente', tone: 'badge-amber' },
+}
 
 /** Invoice filter: machines entered without one. */
 const NO_INVOICE = '(sans facture)'
@@ -75,7 +82,7 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
   const [vorwerkInvoice, setVorwerkInvoice] = useState('')
   const [result, setResult] = useState<AddUnitsState | null>(null)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'' | 'en_stock' | 'vendu'>('')
+  const [filter, setFilter] = useState<'' | UnitStatus>('')
   const [invoice, setInvoice] = useState('')
   const invoices = useMemo(
     () => [...new Set(units.map((item) => item.vorwerkInvoice).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, 'fr')),
@@ -85,7 +92,8 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
   const [pending, startTransition] = useTransition()
 
   const inStock = units.filter((unit) => unit.status === 'en_stock').length
-  const sold = units.length - inStock
+  const offSale = units.filter((unit) => unit.status === 'hors_vente').length
+  const sold = units.length - inStock - offSale
 
   const visible = useMemo(() => {
     const term = query.replace(/\s+/g, '').toUpperCase()
@@ -120,6 +128,19 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
     })
   }
 
+  function setOffSale(unit: ProductUnit, offSale: boolean) {
+    const reason = offSale
+      ? window.prompt(`Pourquoi le ${unit.serialNumber} n’est-il pas à vendre ? (en réparation, démonstration…)`)?.trim()
+      : null
+    if (offSale && !reason) return
+    if (!offSale && !window.confirm(`Remettre le ${unit.serialNumber} en stock ?`)) return
+    setRowError(null)
+    startTransition(async () => {
+      const state = await setUnitOffSaleAction(sku, unit.id, reason ?? null)
+      if (state.error) setRowError(state.error)
+    })
+  }
+
   return (
     <section className="admin-card">
       <h2>Numéros de série</h2>
@@ -133,6 +154,12 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
           <span>Vendus</span>
           <strong>{sold}</strong>
         </div>
+        {offSale > 0 ? (
+          <div className="admin-stat-card">
+            <span>Hors vente</span>
+            <strong>{offSale}</strong>
+          </div>
+        ) : null}
         <div className="admin-stat-card">
           <span>Total enregistrés</span>
           <strong>{units.length}</strong>
@@ -210,6 +237,7 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                 <option value="">Tous ({units.length})</option>
                 <option value="en_stock">En stock ({inStock})</option>
                 <option value="vendu">Vendus ({sold})</option>
+                <option value="hors_vente">Hors vente ({offSale})</option>
               </select>
               <select aria-label="Facture Vorwerk" value={invoice} onChange={(event) => setInvoice(event.target.value)}>
                 <option value="">Toutes les factures Vorwerk</option>
@@ -245,9 +273,10 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                   <tr key={unit.id}>
                     <td className="units-serial">{unit.serialNumber}</td>
                     <td>
-                      <span className={`admin-badge ${unit.status === 'en_stock' ? 'badge-green' : 'badge-gray'}`}>
-                        {unit.status === 'en_stock' ? 'En stock' : 'Vendu'}
+                      <span className={`admin-badge ${STATUS_BADGES[unit.status].tone}`}>
+                        {STATUS_BADGES[unit.status].label}
                       </span>
+                      {unit.status === 'hors_vente' && unit.note ? <div className="admin-muted">{unit.note}</div> : null}
                     </td>
                     <td>{formatDate(unit.receivedAt)}</td>
                     <td>
@@ -266,6 +295,16 @@ export function ProductUnitsManager({ sku, units }: { sku: string; units: Produc
                     </td>
                     <td>{formatDate(unit.soldAt)}</td>
                     <td>
+                      {unit.status !== 'vendu' ? (
+                        <button
+                          type="button"
+                          className="admin-table-link units-off-sale"
+                          disabled={pending}
+                          onClick={() => setOffSale(unit, unit.status === 'en_stock')}
+                        >
+                          {unit.status === 'en_stock' ? 'Hors vente' : 'Remettre en stock'}
+                        </button>
+                      ) : null}
                       {unit.status === 'en_stock' ? (
                         <button
                           type="button"

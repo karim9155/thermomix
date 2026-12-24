@@ -7,7 +7,8 @@ import { fetchAll } from '@/lib/supabase/fetch-all'
 // its stock_quantity equal to the units still en_stock, so everything here
 // only moves units and never touches the count.
 
-export type UnitStatus = 'en_stock' | 'vendu'
+/** 'hors_vente': held but not sellable — in repair, or a demo (migration 0039). */
+export type UnitStatus = 'en_stock' | 'vendu' | 'hors_vente'
 
 export type ProductUnit = {
   id: string
@@ -295,6 +296,25 @@ export async function setUnitInvoice(
     .select('serial_number')
   if (error) throw new Error(error.message)
   if (!data?.length) throw new Error('Numéro de série introuvable.')
+  return { serialNumber: data[0].serial_number }
+}
+
+/** Takes a machine off sale (repair, demo), with the reason; null puts it back on the shelf. */
+export async function setUnitOffSale(
+  sku: string,
+  unitId: string,
+  reason: string | null,
+): Promise<{ serialNumber: string }> {
+  const { data, error } = await createAdminClient()
+    .from('product_units')
+    .update({ status: reason === null ? 'en_stock' : 'hors_vente', note: reason })
+    .eq('id', unitId)
+    .eq('sku', sku)
+    // Never a sold machine, nor one another admin just moved.
+    .eq('status', reason === null ? 'hors_vente' : 'en_stock')
+    .select('serial_number')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Ce numéro a changé entre-temps. Rechargez la page.')
   return { serialNumber: data[0].serial_number }
 }
 
