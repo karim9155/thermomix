@@ -88,6 +88,11 @@ export function splitSchedule(total: number, count: number, firstDue: string): {
   })
 }
 
+/** What the client owes for an order: products, delivery and timbre fiscal. */
+export function amountDue(order: { total_ttc: number | string; delivery_fee: number | string | null; timbre_fiscal: number | string | null }): number {
+  return roundMillimes(Number(order.total_ttc) + Number(order.delivery_fee ?? 0) + Number(order.timbre_fiscal ?? 0))
+}
+
 export function roundMillimes(value: number): number {
   return Math.round(value * 1000) / 1000
 }

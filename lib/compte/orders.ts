@@ -1,4 +1,5 @@
 import 'server-only'
+import { amountDue } from '@/lib/admin/payment-format'
 import { createClient } from '@/lib/supabase/customer-auth'
 import type { DeliveryStatus, PaymentStatus, PaymentMethod } from '@/lib/admin/order-format'
 
@@ -24,13 +25,16 @@ export type CustomerOrderItem = {
 export type CustomerOrderListItem = {
   reference: string
   createdAt: string
-  totalTTC: number
+  /** Products, delivery and timbre fiscal: the total of the invoice. */
+  amountDue: number
   status: PaymentStatus
   deliveryStatus: DeliveryStatus
   estimatedDelivery: string | null
 }
 
-export type CustomerOrderDetail = CustomerOrderListItem & {
+export type CustomerOrderDetail = Omit<CustomerOrderListItem, 'amountDue'> & {
+  /** The products alone, TTC. */
+  totalTTC: number
   paymentMethod: PaymentMethod
   nom: string
   prenom: string
@@ -54,7 +58,7 @@ export type CustomerOrderDetail = CustomerOrderListItem & {
 }
 
 const LIST_SELECT =
-  'reference, created_at, total_ttc, status, delivery_status, estimated_delivery'
+  'reference, created_at, total_ttc, delivery_fee, timbre_fiscal, status, delivery_status, estimated_delivery'
 
 export async function listCustomerOrders(): Promise<CustomerOrderListItem[]> {
   const supabase = await createClient()
@@ -71,7 +75,7 @@ export async function listCustomerOrders(): Promise<CustomerOrderListItem[]> {
   return (data ?? []).map((row: any) => ({
     reference: row.reference,
     createdAt: row.created_at,
-    totalTTC: Number(row.total_ttc),
+    amountDue: amountDue(row),
     status: row.status,
     deliveryStatus: row.delivery_status,
     estimatedDelivery: row.estimated_delivery ?? null,
@@ -93,7 +97,7 @@ export async function getCustomerOrder(
     .from('orders')
     .select(
       `${LIST_SELECT}, payment_method, nom, prenom, telephone, email, adresse, ville,
-       gouvernorat, delivery_method, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, discount_ttc, promo_code, invoice_path,
+       gouvernorat, delivery_method, subtotal_ht, total_tva, discount_ttc, promo_code, invoice_path,
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )
     .eq('reference', reference)

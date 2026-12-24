@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { PackageX, Plus, Truck, Wallet } from 'lucide-react'
 import { getDashboardStats } from '@/lib/admin/dashboard'
 import { listOrders, DELIVERY_STATUSES } from '@/lib/admin/orders'
+import { sortByOrderNumber } from '@/lib/admin/order-sort'
 import { LivraisonsTable } from '@/components/admin/livraisons-table'
 import { formatPrice } from '@/lib/product-format'
 import { requireStaffPage } from '@/lib/admin/guard'
@@ -55,7 +56,7 @@ export default async function AdminCommandesPage() {
         </div>
       </div>
 
-      <LivraisonsTable orders={orders} />
+      <LivraisonsTable orders={sortByOrderNumber(orders)} />
     </div>
   )
 }

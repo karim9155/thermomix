@@ -200,7 +200,7 @@ export function LivraisonsTable({ orders }: { orders: AdminOrderListItem[] }) {
                 </td>
                 <td>{order.telephone}</td>
                 <td>{order.ville}</td>
-                <td>{formatPrice(order.totalTTC)}</td>
+                <td>{formatPrice(order.amountDue)}</td>
                 <td>
                   <div className="admin-payment-cell">
                     <span>{paymentMethodLabel(order.paymentMethod)}</span>

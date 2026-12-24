@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getProductsBySkus } from '@/lib/products'
-import { generateReference } from '@/lib/orders'
+import { nextReference } from '@/lib/orders'
 import { phoneRegex } from '@/lib/checkout-schema'
 import { cinMfField, codePostalField } from '@/lib/conseiller/format'
 import {
@@ -198,7 +198,7 @@ export async function createShopSale(input: ShopSaleInput, adminUserId: string):
     const { data, error } = await supabase
       .from('orders')
       .insert({
-        reference: generateReference(),
+        reference: await nextReference(),
         prenom: sale.prenom,
         nom: sale.nom,
         telephone: sale.telephone,
@@ -237,7 +237,7 @@ export async function createShopSale(input: ShopSaleInput, adminUserId: string):
       .single()
 
     if (error) {
-      if (error.code === '23505') continue // reference collision: draw again
+      if (error.code === '23505') continue // reference already taken: take the next one
       throw new Error(`Impossible de créer la vente : ${error.message}`)
     }
     created = data

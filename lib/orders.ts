@@ -46,7 +46,16 @@ const PAYMENT_METHOD_FROM_DB: Record<string, OrderPaymentMethod> = {
 
 // Exported for admin-entered sales (lib/admin/shop-sales.ts), which share
 // the INO- numbering with web orders.
-export function generateReference(): string {
+export async function nextReference(): Promise<string> {
+  const { data, error } = await createAdminClient().rpc('next_order_reference')
+  if (!error && typeof data === 'string' && data) return data
+  // Migration 0040 missing, or the counter unreachable: an order with a
+  // drawn code is better than a lost order.
+  console.error('[commande] Numérotation indisponible, code aléatoire utilisé :', error?.message)
+  return drawnReference()
+}
+
+function drawnReference(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   let suffix = ''
   for (let i = 0; i < 6; i++) {
@@ -152,7 +161,7 @@ export async function createOrder(input: {
   let lastError: string | undefined
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const reference = generateReference()
+    const reference = await nextReference()
 
     const { data: inserted, error: orderError } = await supabase
       .from('orders')
@@ -186,7 +195,7 @@ export async function createOrder(input: {
 
     if (orderError) {
       if (orderError.code === '23505') {
-        // reference collision on the unique constraint — try a fresh one
+        // reference already taken (unique constraint) — take the next one
         lastError = orderError.message
         continue
       }

@@ -8,6 +8,7 @@ import type {
 } from '@/lib/admin/order-format'
 import { DELIVERY_STATUSES, ESTIMATED_DELIVERY_EVENT, PAYMENT_EVENT } from '@/lib/admin/order-format'
 import { reconcileSaleCommission } from '@/lib/conseiller/remuneration'
+import { amountDue } from '@/lib/admin/payment-format'
 import { fetchAll } from '@/lib/supabase/fetch-all'
 import { missingSerials, releaseOrderUnits } from '@/lib/admin/units'
 
@@ -26,7 +27,10 @@ export type AdminOrderListItem = {
   nom: string
   telephone: string
   ville: string
+  /** The products alone, TTC. */
   totalTTC: number
+  /** Products, delivery and timbre fiscal: the total of the invoice. */
+  amountDue: number
   paymentMethod: PaymentMethod
   status: PaymentStatus
   deliveryStatus: DeliveryStatus
@@ -85,7 +89,7 @@ export type AdminOrderDetail = AdminOrderListItem & {
 }
 
 const LIST_SELECT =
-  'reference, created_at, prenom, nom, telephone, ville, total_ttc, payment_method, status, delivery_status, estimated_delivery, source, invoiced_at, advisor_id, attribution_source, advisor:advisors!orders_advisor_id_fkey ( prenom, nom )'
+  'reference, created_at, prenom, nom, telephone, ville, total_ttc, delivery_fee, timbre_fiscal, payment_method, status, delivery_status, estimated_delivery, source, invoiced_at, advisor_id, attribution_source, advisor:advisors!orders_advisor_id_fkey ( prenom, nom )'
 
 function mapListRow(row: any): AdminOrderListItem {
   return {
@@ -96,6 +100,7 @@ function mapListRow(row: any): AdminOrderListItem {
     telephone: row.telephone,
     ville: row.ville,
     totalTTC: Number(row.total_ttc),
+    amountDue: amountDue(row),
     paymentMethod: row.payment_method,
     status: row.status,
     deliveryStatus: row.delivery_status,
@@ -149,7 +154,7 @@ export async function getOrderDetail(reference: string): Promise<AdminOrderDetai
   const { data: order, error } = await supabase
     .from('orders')
     .select(
-      `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, timbre_fiscal, delivery_fee, discount_ttc, promo_code, invoice_path,
+      `${LIST_SELECT}, id, user_id, email, adresse, gouvernorat, delivery_method, notes, subtotal_ht, total_tva, discount_ttc, promo_code, invoice_path,
        installer_id, installation_fee, installed_on, client_adresse, client_ville, client_gouvernorat, client_code_postal, installer:advisors!orders_installer_id_fkey ( prenom, nom ),
        order_items ( sku, name, quantity, price_ht, price_ttc )`,
     )

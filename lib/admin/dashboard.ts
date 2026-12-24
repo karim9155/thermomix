@@ -35,7 +35,7 @@ export async function getDashboardStats(orders: AdminOrderListItem[]): Promise<D
       const created = new Date(order.invoicedAt ?? order.createdAt)
       return created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth()
     })
-    .reduce((sum, order) => sum + order.totalTTC, 0)
+    .reduce((sum, order) => sum + order.amountDue, 0)
 
   return {
     countsByDeliveryStatus,

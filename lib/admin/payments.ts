@@ -5,6 +5,7 @@ import { formatPrice } from '@/lib/product-format'
 import { reconcileSaleCommission } from '@/lib/conseiller/remuneration'
 import {
   PAYMENT_KINDS,
+  amountDue,
   roundMillimes,
   type OrderPayment,
   type PaymentKind,
@@ -56,10 +57,6 @@ function mapPayment(row: PaymentRow): OrderPayment {
     cancelledAt: row.cancelled_at,
     cancelReason: row.cancel_reason,
   }
-}
-
-export function amountDue(order: { total_ttc: number | string; delivery_fee: number | string | null; timbre_fiscal: number | string | null }): number {
-  return roundMillimes(Number(order.total_ttc) + Number(order.delivery_fee ?? 0) + Number(order.timbre_fiscal ?? 0))
 }
 
 /** Every payment of an order (cancelled ones included), and what is left. */

@@ -147,7 +147,7 @@ export default async function ComptePage({
                   </div>
 
                   <div className="compte-order-total">
-                    <strong>{formatPrice(order.totalTTC)}</strong>
+                    <strong>{formatPrice(order.amountDue)}</strong>
                     <ArrowRight size={16} />
                   </div>
                 </Link>
