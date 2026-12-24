@@ -31,7 +31,7 @@ const TYPES: Record<string, { label: string; prefixes: readonly string[] }> = {
   factures: { label: 'Factures', prefixes: ['boutique.facture', 'vente.facturee'] },
   devis: { label: 'Devis', prefixes: ['boutique.devis'] },
   clients: { label: 'Clients', prefixes: ['boutique.client', 'client.', 'parrainage.client'] },
-  reclamations: { label: 'Réclamations', prefixes: ['boutique.reclamation'] },
+  reclamations: { label: 'Réclamations et SAV', prefixes: ['boutique.reclamation', 'boutique.sav'] },
   produits: { label: 'Produits et stock', prefixes: ['boutique.produit', 'boutique.stock'] },
   promos: { label: 'Codes promo', prefixes: ['boutique.promo'] },
   conseillers: { label: 'Conseillers', prefixes: ['conseiller.', 'candidature.', 'parrainage.code', 'grade.', 'remuneration.', 'atelier.', 'challenge.'] },
@@ -73,6 +73,8 @@ function hrefFor(entry: AuditEntry): string | null {
       return `/admin-r/clientele/${/^[atoc]-/.test(id) ? encodeURIComponent(id) : `c-${id}`}`
     case 'reclamation':
       return `/admin-r/reclamations/${id}`
+    case 'sav':
+      return `/admin-r/reclamations/sav/${id}`
     case 'produit':
       return entry.action === 'boutique.produit_supprime' ? null : `/admin-r/produits/${encodeURIComponent(id)}`
     case 'admin_user':

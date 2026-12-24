@@ -4,6 +4,8 @@ import { useMemo, useState, useTransition } from 'react'
 import { Minus, Plus, ShoppingBag } from 'lucide-react'
 import { createShopSaleAction } from '@/app/admin-r/(dashboard)/clientele/actions'
 import { formatPrice, governorates } from '@/lib/product-format'
+import { DIRECT_PAYMENT_METHODS } from '@/lib/admin/order-format'
+import { paymentMethodLabel } from '@/components/admin/badges'
 import {
   FaciliteSchedule,
   defaultFirstDue,
@@ -70,7 +72,7 @@ const EMPTY_CLIENT: ShopSaleClient = {
  * back nothing but a reference, having re-priced every line from the
  * catalog and added the delivery fee and stamp by the checkout rules.
  */
-type PaymentChoice = 'comptant' | 'livraison' | 'precommande' | 'facilite'
+type PaymentChoice = 'comptant' | (typeof DIRECT_PAYMENT_METHODS)[number] | 'livraison' | 'precommande' | 'facilite'
 
 export function ShopSaleForm({
   client,
@@ -409,6 +411,11 @@ export function ShopSaleForm({
                 onChange={(event) => changePayment(event.target.value as PaymentChoice)}
               >
                 <option value="comptant">Comptant</option>
+                {DIRECT_PAYMENT_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {paymentMethodLabel(method)}
+                  </option>
+                ))}
                 {deliveryMethod === 'domicile' ? <option value="livraison">À la livraison</option> : null}
                 <option value="precommande">Précommande (virements)</option>
                 {deliveryMethod === 'boutique' ? <option value="facilite">Facilité (effets, showroom)</option> : null}

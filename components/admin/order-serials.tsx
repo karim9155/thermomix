@@ -12,7 +12,8 @@ export type OrderSerialsLine = {
   sku: string
   name: string
   quantity: number
-  units: { id: string; serialNumber: string }[]
+  /** `sav`: its open after-sales case, when it is in repair. */
+  units: { id: string; serialNumber: string; sav: { id: string; number: string } | null }[]
   /** Serials of this product still on the shelf. */
   available: { id: string; serialNumber: string }[]
 }
@@ -26,11 +27,13 @@ export function OrderSerials({
   reference,
   lines,
   locked,
+  canOpenSav,
 }: {
   reference: string
   lines: OrderSerialsLine[]
   /** Cancelled orders keep no serials and take none. */
   locked: boolean
+  canOpenSav: boolean
 }) {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +64,16 @@ export function OrderSerials({
             {line.units.map((unit) => (
               <div key={unit.id} className="order-serial-row">
                 <span className="units-serial">NS : {unit.serialNumber}</span>
-                {!locked ? (
+                {unit.sav ? (
+                  <Link href={`/admin-r/reclamations/sav/${unit.sav.id}`} className="admin-badge badge-amber">
+                    En SAV · {unit.sav.number}
+                  </Link>
+                ) : canOpenSav && !locked ? (
+                  <Link href={`/admin-r/reclamations/sav/nouveau?appareil=${unit.id}`} className="admin-table-link">
+                    Ouvrir un SAV
+                  </Link>
+                ) : null}
+                {!locked && !unit.sav ? (
                   <button
                     type="button"
                     className="units-delete"

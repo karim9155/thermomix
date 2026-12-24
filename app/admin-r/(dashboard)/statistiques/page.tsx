@@ -61,23 +61,31 @@ export default async function StatistiquesPage({
       <p className="admin-muted advisor-help">
         Du {formatDay(period.from)} au {formatDay(period.to)}. Une vente compte le jour où elle est
         entièrement payée ; le chiffre d&apos;affaires est le total produits TTC (hors frais).
+        Un Thermomix compte dès sa sortie du stock, même payé par effets. Les ventes sans
+        conseiller comptent dans ces totaux, pas dans le classement ni les régions.
       </p>
 
       <div className="admin-stat-grid stats-kpis">
         <div className="admin-stat-card">
           <Wallet size={20} />
           <strong>{formatAmount(kpis.revenue)}</strong>
-          <span>Chiffre d&apos;affaires</span>
+          <span>
+            Chiffre d&apos;affaires{kpis.shopSales > 0 ? ` · dont ${formatAmount(kpis.shopRevenue)} sans conseiller` : ''}
+          </span>
         </div>
         <div className="admin-stat-card">
           <ShoppingBag size={20} />
           <strong>{kpis.sales}</strong>
-          <span>Ventes payées</span>
+          <span>
+            Ventes payées{kpis.shopSales > 0 ? ` · dont ${kpis.shopSales} sans conseiller` : ''}
+          </span>
         </div>
         <div className="admin-stat-card">
           <Package size={20} />
           <strong>{kpis.robots}</strong>
-          <span>Thermomix vendus</span>
+          <span>
+            Thermomix vendus{kpis.robotsWithEffects > 0 ? ` · dont ${kpis.robotsWithEffects} avec effets` : ''}
+          </span>
         </div>
         <div className="admin-stat-card">
           <Coins size={20} />

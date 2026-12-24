@@ -122,7 +122,7 @@ export const metricsBetween = cache(async function metricsBetween(
  * it once instead of three times. A round trip to Supabase is the
  * expensive part here, not the row count.
  */
-const robotSkus = cache(async (): Promise<Set<string>> => {
+export const robotSkus = cache(async (): Promise<Set<string>> => {
   const supabase = createAdminClient()
   const { data } = await supabase.from('products').select('sku').eq('category', 'robot')
   return new Set((data ?? []).map((row) => row.sku))

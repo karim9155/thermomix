@@ -2692,6 +2692,19 @@ footer {
   gap: 20px;
 }
 
+/* Suivi SAV (Réclamations). */
+.sav-nav {
+  margin-bottom: 22px;
+}
+.sav-problem {
+  max-width: 320px;
+}
+.sav-text {
+  margin: 0 0 4px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .admin-timeline {
   list-style: none;
   margin: 0;

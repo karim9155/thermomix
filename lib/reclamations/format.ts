@@ -61,6 +61,8 @@ export type ComplaintMessage = {
 
 export type ComplaintDetail = ComplaintSummary & {
   messages: ComplaintMessage[]
+  /** The machine concerned, to open an after-sales case on it. */
+  unitId: string | null
   /** The machine's warranty, when a serial is attached. */
   warranty: { months: number; endsOn: string; status: 'active' | 'bientot' | 'expiree' } | null
 }

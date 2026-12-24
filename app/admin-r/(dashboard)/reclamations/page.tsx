@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { listComplaints } from '@/lib/reclamations/store'
 import { COMPLAINT_STATUSES, COMPLAINT_STATUS_LABELS, type ComplaintStatus } from '@/lib/reclamations/format'
 import { ComplaintsTable } from '@/components/reclamations/complaints-table'
+import { ReclamationsNav } from '@/components/sav/reclamations-nav'
 import { requireStaffPage } from '@/lib/admin/guard'
 
 export const metadata = { title: 'Réclamations' }
@@ -30,6 +31,7 @@ export default async function AdminReclamationsPage({
       <div className="admin-section-heading">
         <h1>Réclamations</h1>
       </div>
+      <ReclamationsNav current="reclamations" />
       <div className="admin-filter-row">
         <div className="admin-tabs">
           {tabs.map((item) => (

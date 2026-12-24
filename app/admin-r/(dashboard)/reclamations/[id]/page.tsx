@@ -10,6 +10,7 @@ import { formatDateTime } from '@/components/reclamations/status-badge'
 import { ComplaintThread } from '@/components/reclamations/complaint-thread'
 import { ComplaintStatusControl } from '@/components/reclamations/complaint-status-control'
 import { WarrantyBadge, warrantyLine } from '@/components/admin/warranty-badge'
+import { openCasesByUnit } from '@/lib/sav/store'
 import { adminReplyComplaintAction, setComplaintStatusAction } from '../actions'
 
 export const metadata = { title: 'Réclamation' }
@@ -20,6 +21,7 @@ export default async function AdminReclamationPage({ params }: { params: Promise
   const canWrite = can(admin, 'reclamations', 'write')
   const complaint = await getComplaint(id, { kind: 'admin', userId: admin.id })
   if (!complaint) notFound()
+  const sav = complaint.unitId ? (await openCasesByUnit([complaint.unitId])).get(complaint.unitId) : undefined
 
   async function reply(body: string, internal: boolean) {
     'use server'
@@ -99,6 +101,19 @@ export default async function AdminReclamationPage({ params }: { params: Promise
                 <dd>
                   <Link href={`/admin-r/garanties?q=${encodeURIComponent(complaint.serialNumber)}`} className="admin-table-link">
                     N° {complaint.serialNumber}
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
+            {complaint.unitId && (sav || canWrite) ? (
+              <div>
+                <dt>SAV</dt>
+                <dd>
+                  <Link
+                    href={sav ? `/admin-r/reclamations/sav/${sav.id}` : `/admin-r/reclamations/sav/nouveau?appareil=${complaint.unitId}&reclamation=${complaint.id}`}
+                    className="admin-table-link"
+                  >
+                    {sav ? `Dossier ${sav.number}` : 'Ouvrir un dossier SAV'}
                   </Link>
                 </dd>
               </div>

@@ -49,6 +49,11 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   echelonne: 'Échelonné (conseiller)',
   precommande: 'Précommande (virements)',
   facilite: 'Facilité (effets)',
+  especes: 'Espèces',
+  cheque: 'Chèque',
+  carte: 'TPE (carte)',
+  virement: 'Virement',
+  versement: 'Versement bancaire',
 }
 
 export function paymentMethodLabel(method: PaymentMethod): string {

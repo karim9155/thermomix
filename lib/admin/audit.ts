@@ -13,7 +13,7 @@ import type { Staff } from '@/lib/admin/guard'
 // 'commande', not 'order', for the same reason — 'order' entries make up
 // the timeline an advisor reads on their own sale.
 
-export type ShopEntity = 'commande' | 'devis' | 'client' | 'reclamation' | 'produit' | 'promo'
+export type ShopEntity = 'commande' | 'devis' | 'client' | 'reclamation' | 'produit' | 'promo' | 'sav'
 
 /** Records one shop action by a staff member. Call it once it succeeded. */
 export async function logShopAction(

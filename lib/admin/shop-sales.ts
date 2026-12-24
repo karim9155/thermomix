@@ -19,6 +19,7 @@ import { computeInvoice } from '@/lib/invoice/compute'
 import { effectLineSchema, insertEffects } from '@/lib/admin/effects'
 import { recordPayment } from '@/lib/admin/payments'
 import { todayInTunis } from '@/lib/conseiller/sales'
+import { DIRECT_PAYMENT_METHODS } from '@/lib/admin/order-format'
 import { PAYMENT_KINDS, roundMillimes } from '@/lib/admin/payment-format'
 
 // ---------- INPUT ----------
@@ -49,7 +50,7 @@ export const shopSaleSchema = z
     advisorId: z.union([z.literal(''), z.uuid('Conseiller invalide.')]).default(''),
     deliveryMethod: z.enum(['boutique', 'domicile']),
     /** 'precommande': paid by transfers over time, goods and invoice once fully paid. */
-    paymentMethod: z.enum(['comptant', 'livraison', 'precommande', 'facilite']),
+    paymentMethod: z.enum(['comptant', ...DIRECT_PAYMENT_METHODS, 'livraison', 'precommande', 'facilite']),
     /** Vente par facilité: optional down payment, then the bills of exchange. */
     facilite: z
       .object({

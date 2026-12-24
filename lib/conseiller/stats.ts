@@ -1,11 +1,13 @@
 import 'server-only'
+import { cache } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fetchAll } from '@/lib/supabase/fetch-all'
-import { EMPTY_METRICS, metricsBetween, type Metrics } from '@/lib/conseiller/performance'
+import { EMPTY_METRICS, metricsBetween, robotSkus, type Metrics } from '@/lib/conseiller/performance'
 
 // Dashboards and statistics (domain J). Everything is computed live from
 // the same definitions as grades and challenges (performance.ts): a sale
-// counts on the day it becomes fully paid, revenue is products TTC.
+// counts on the day it becomes fully paid, revenue is products TTC. The
+// one exception is the number of Thermomix sold (see robotsSold).
 
 // ---------- PERIOD ----------
 
@@ -44,9 +46,83 @@ function sumMetrics(all: Iterable<Metrics>): Metrics {
   return total
 }
 
+// ---------- THERMOMIX SOLD ----------
+
+/** Key of the shop's own sales, which no advisor is credited with. */
+const NO_ADVISOR = ''
+
+type RobotsSold = { total: number; withEffects: number }
+
+/**
+ * Thermomix that left the stock for a client in the period, by advisor.
+ *
+ * Unlike grades, challenges and commissions, which wait for the sale to be
+ * fully paid, a machine counts the day it goes out: one sold with effects
+ * is sold, even though its last effect is cashed months later. Read from
+ * the serials, so a return to stock or an exchange stays right.
+ */
+const robotsSold = cache(async (from: string, to: string): Promise<Map<string, RobotsSold>> => {
+  const supabase = createAdminClient()
+  const skus = await robotSkus()
+  const rows = await fetchAll((start, end) =>
+    supabase
+      .from('product_units')
+      .select('id, sku, order:orders!product_units_order_id_fkey ( advisor_id, payment_method )')
+      .eq('status', 'vendu')
+      .gte('sold_at', startOf(from))
+      .lt('sold_at', startOf(nextDay(to)))
+      .order('id')
+      .range(start, end),
+  )
+
+  const sold = new Map<string, RobotsSold>()
+  for (const row of rows) {
+    if (!skus.has(row.sku)) continue
+    const order = row.order as unknown as { advisor_id: string | null; payment_method: string } | null
+    const key = order?.advisor_id ?? NO_ADVISOR
+    const current = sold.get(key) ?? { total: 0, withEffects: 0 }
+    current.total += 1
+    if (order?.payment_method === 'facilite') current.withEffects += 1
+    sold.set(key, current)
+  }
+  return sold
+})
+
+// ---------- SALES WITHOUT AN ADVISOR ----------
+
+/**
+ * Fully paid sales no advisor is credited with, dated like the others by
+ * the day they were paid. They belong in the shop's totals only: grades,
+ * challenges and the leaderboard are about advisors.
+ */
+async function shopOwnSales(period: Period): Promise<{ sales: number; revenue: number; revenueHT: number }> {
+  const supabase = createAdminClient()
+  const rows = await fetchAll((from, to) =>
+    supabase
+      .from('orders')
+      .select('id, subtotal_ht, total_ttc')
+      .is('advisor_id', null)
+      .eq('status', 'payee')
+      .gte('paid_at', startOf(period.from))
+      .lt('paid_at', startOf(nextDay(period.to)))
+      .order('id')
+      .range(from, to),
+  )
+  return {
+    sales: rows.length,
+    revenue: rows.reduce((sum, row) => sum + Number(row.total_ttc), 0),
+    revenueHT: rows.reduce((sum, row) => sum + Number(row.subtotal_ht), 0),
+  }
+}
+
 // ---------- NETWORK KPIs (J4) ----------
 
 export type NetworkKpis = Metrics & {
+  /** Of `robots`, those sold with effects (vente par facilité). */
+  robotsWithEffects: number
+  /** Of `sales` and `revenue`, the part no advisor is credited with. */
+  shopSales: number
+  shopRevenue: number
   activeAdvisors: number
   invitedAdvisors: number
   commissions: number
@@ -63,9 +139,11 @@ export async function getNetworkKpis(period: Period, today: string): Promise<Net
   const lower = startOf(period.from)
   const upper = startOf(nextDay(period.to))
 
-  const [metrics, advisors, commissions, toInvoice, installments, workshops, clicks, clients] =
+  const [metrics, shop, robots, advisors, commissions, toInvoice, installments, workshops, clicks, clients] =
     await Promise.all([
       metricsBetween(period.from, period.to),
+      shopOwnSales(period),
+      robotsSold(period.from, period.to),
       supabase.from('advisors').select('status'),
       fetchAll((from, to) =>
         supabase
@@ -113,8 +191,17 @@ export async function getNetworkKpis(period: Period, today: string): Promise<Net
   const statuses = (advisors.data ?? []).map((row) => row.status)
   const unpaid = installments.data ?? []
 
+  const network = sumMetrics(metrics.values())
+
   return {
-    ...sumMetrics(metrics.values()),
+    ...network,
+    sales: network.sales + shop.sales,
+    revenue: network.revenue + shop.revenue,
+    revenueHT: network.revenueHT + shop.revenueHT,
+    shopSales: shop.sales,
+    shopRevenue: shop.revenue,
+    robots: [...robots.values()].reduce((sum, row) => sum + row.total, 0),
+    robotsWithEffects: [...robots.values()].reduce((sum, row) => sum + row.withEffects, 0),
     activeAdvisors: statuses.filter((s) => s === 'actif').length,
     invitedAdvisors: statuses.filter((s) => s === 'invite').length,
     commissions: (commissions.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0),
@@ -140,8 +227,9 @@ export type LeaderboardRow = Metrics & {
 
 export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> {
   const supabase = createAdminClient()
-  const [metrics, advisors, commissions] = await Promise.all([
+  const [metrics, robots, advisors, commissions] = await Promise.all([
     metricsBetween(period.from, period.to),
+    robotsSold(period.from, period.to),
     fetchAll((from, to) =>
       supabase
         .from('advisors')
@@ -169,6 +257,7 @@ export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> 
   return (advisors.data ?? [])
     .map((advisor) => ({
       ...(metrics.get(advisor.user_id) ?? EMPTY_METRICS),
+      robots: robots.get(advisor.user_id)?.total ?? 0,
       advisorId: advisor.user_id,
       name: `${advisor.prenom} ${advisor.nom}`,
       region: advisor.region,
@@ -177,7 +266,7 @@ export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> 
       commissions: earned.get(advisor.user_id) ?? 0,
     }))
     // Suspended or never-activated advisors only appear if they did something.
-    .filter((row) => row.status === 'actif' || row.sales > 0 || row.recruits > 0 || row.commissions !== 0)
+    .filter((row) => row.status === 'actif' || row.sales > 0 || row.robots > 0 || row.recruits > 0 || row.commissions !== 0)
     .sort((a, b) => b.revenue - a.revenue || b.sales - a.sales || a.name.localeCompare(b.name, 'fr'))
 }
 

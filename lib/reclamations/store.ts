@@ -278,7 +278,7 @@ export async function getComplaint(id: string, viewer: Viewer): Promise<Complain
     if (found) warranty = { months: found.months, endsOn: found.endsOn, status: found.status }
   }
 
-  return { ...mapSummary(row), messages: thread, warranty }
+  return { ...mapSummary(row), messages: thread, unitId: row.unit_id, warranty }
 }
 
 // ---------- THREAD AND STATUS ----------

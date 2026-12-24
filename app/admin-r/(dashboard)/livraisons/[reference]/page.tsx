@@ -18,6 +18,7 @@ import { OrderPayments } from '@/components/admin/order-payments'
 import { paymentSummary } from '@/lib/admin/payments'
 import { listOrderEffects } from '@/lib/admin/effects'
 import { OrderEffects } from '@/components/admin/order-effects'
+import { openCasesByUnit } from '@/lib/sav/store'
 import { orderWarranties } from '@/lib/admin/warranty'
 import { WarrantyBadge, warrantyLine } from '@/components/admin/warranty-badge'
 import { todayInTunis } from '@/lib/conseiller/sales'
@@ -102,11 +103,16 @@ export default async function LivraisonDetailPage({
   // Machines tracked by serial on this order, with what's left on the shelf.
   const serialLines = await orderSerialLines(order.id)
   const shelf = await availableUnits(serialLines.map((line) => line.sku))
+  const inRepair = await openCasesByUnit(serialLines.flatMap((line) => line.units.map((unit) => unit.id)))
   const serials: OrderSerialsLine[] = serialLines.map((line) => ({
     sku: line.sku,
     name: line.name,
     quantity: line.quantity,
-    units: line.units.map((unit) => ({ id: unit.id, serialNumber: unit.serialNumber })),
+    units: line.units.map((unit) => ({
+      id: unit.id,
+      serialNumber: unit.serialNumber,
+      sav: inRepair.get(unit.id) ?? null,
+    })),
     available: (shelf.get(line.sku) ?? []).map((unit) => ({ id: unit.id, serialNumber: unit.serialNumber })),
   }))
 
@@ -280,6 +286,7 @@ export default async function LivraisonDetailPage({
             <OrderSerials
               reference={order.reference}
               lines={serials}
+              canOpenSav={can(staff, 'reclamations', 'write')}
               locked={order.deliveryStatus === 'annulee'}
             />
           ) : null}

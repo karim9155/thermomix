@@ -8,7 +8,16 @@ export type PaymentStatus = 'en_attente' | 'payee' | 'annulee'
 // 'comptant' and 'echelonne' are advisor sales (migration 0014): paid in
 // cash or by instalments, collected by the shop rather than at checkout.
 // 'precommande' (migration 0029): paid by transfers before the goods leave.
-export type PaymentMethod = 'livraison' | 'en_ligne' | 'comptant' | 'echelonne' | 'precommande' | 'facilite'
+/** How a shop sale was paid, picked on the sale form (migration 0042). */
+export const DIRECT_PAYMENT_METHODS = ['especes', 'cheque', 'carte', 'virement', 'versement'] as const
+export type PaymentMethod =
+  | 'livraison'
+  | 'en_ligne'
+  | 'comptant'
+  | 'echelonne'
+  | 'precommande'
+  | 'facilite'
+  | (typeof DIRECT_PAYMENT_METHODS)[number]
 export type OrderSource = 'web' | 'conseiller'
 
 export const DELIVERY_STATUSES: DeliveryStatus[] = [

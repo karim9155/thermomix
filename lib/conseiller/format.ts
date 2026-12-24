@@ -125,6 +125,10 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   'boutique.reclamation_reponse': 'Réponse à une réclamation',
   'boutique.reclamation_note': 'Note interne sur une réclamation',
   'boutique.reclamation_statut': 'Statut de réclamation modifié',
+  'boutique.sav_ouvert': 'Dossier SAV ouvert',
+  'boutique.sav_etape': 'Étape du dossier SAV modifiée',
+  'boutique.sav_note': 'Note ajoutée à un dossier SAV',
+  'boutique.sav_echange': 'Appareil échangé (SAV)',
   'boutique.produit_cree': 'Produit créé',
   'boutique.produit_modifie': 'Produit modifié',
   'boutique.produit_archive': 'Produit archivé',
@@ -469,14 +473,15 @@ export const SALE_STATUS_CLASS: Record<SaleStatus, string> = {
   annule: 'badge-red',
 }
 
-export const INSTALLMENT_PAYMENT_METHODS = ['especes', 'cheque', 'virement', 'carte'] as const
+export const INSTALLMENT_PAYMENT_METHODS = ['especes', 'cheque', 'virement', 'versement', 'carte'] as const
 export type InstallmentPaymentMethod = (typeof INSTALLMENT_PAYMENT_METHODS)[number]
 
 export const INSTALLMENT_PAYMENT_LABELS: Record<InstallmentPaymentMethod, string> = {
   especes: 'Espèces',
   cheque: 'Chèque',
   virement: 'Virement',
-  carte: 'Carte / TPE',
+  versement: 'Versement bancaire',
+  carte: 'TPE (carte)',
 }
 
 export type Installment = {

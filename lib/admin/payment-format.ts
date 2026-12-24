@@ -1,15 +1,16 @@
 // Client-safe types and labels for order payments (migration 0029).
 
 /** What the admin can pick for a payment typed in by hand. */
-export const PAYMENT_KINDS = ['virement', 'especes', 'cheque', 'carte', 'retenue'] as const
+export const PAYMENT_KINDS = ['virement', 'versement', 'especes', 'cheque', 'carte', 'retenue'] as const
 /** 'effet': the cashing of a bill of exchange (vente par facilité). */
 export type PaymentKind = (typeof PAYMENT_KINDS)[number] | 'effet'
 
 export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
   virement: 'Virement',
+  versement: 'Versement bancaire',
   especes: 'Espèces',
   cheque: 'Chèque',
-  carte: 'Carte',
+  carte: 'TPE (carte)',
   retenue: 'Retenue à la source',
   effet: 'Effet (kimbiala)',
 }
