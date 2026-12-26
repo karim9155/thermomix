@@ -48,6 +48,7 @@ export default async function StatistiquesPage({
   ])
   const regions = statsByRegion(leaderboard)
   const query = `du=${period.from}&au=${period.to}`
+  const detailHref = (key: string) => `/admin-r/statistiques/${key}?${query}`
   const exportHref = (type: string) => `/admin-r/statistiques/export?type=${type}&${query}`
 
   return (
@@ -59,61 +60,63 @@ export default async function StatistiquesPage({
 
       <PeriodPicker period={period} today={today} basePath="/admin-r/statistiques" />
       <p className="admin-muted advisor-help">
-        Du {formatDay(period.from)} au {formatDay(period.to)}. Une vente compte le jour où elle est
-        entièrement payée ; le chiffre d&apos;affaires est le total produits TTC (hors frais).
+        Du {formatDay(period.from)} au {formatDay(period.to)}. Une vente compte à la date de sa
+        facture, payée ou non ; le chiffre d&apos;affaires est le total TTC des factures, livraison
+        et timbre fiscal compris. Les primes, grades et challenges suivent toujours la date de paiement.
         Un Thermomix compte dès sa sortie du stock, même payé par effets. Les ventes sans
         conseiller comptent dans ces totaux, pas dans le classement ni les régions.
+        Cliquez sur une case pour voir le détail.
       </p>
 
       <div className="admin-stat-grid stats-kpis">
-        <div className="admin-stat-card">
+        <Link href={detailHref('ventes')} className="admin-stat-card stats-link-card">
           <Wallet size={20} />
           <strong>{formatAmount(kpis.revenue)}</strong>
           <span>
             Chiffre d&apos;affaires{kpis.shopSales > 0 ? ` · dont ${formatAmount(kpis.shopRevenue)} sans conseiller` : ''}
           </span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('ventes')} className="admin-stat-card stats-link-card">
           <ShoppingBag size={20} />
           <strong>{kpis.sales}</strong>
           <span>
-            Ventes payées{kpis.shopSales > 0 ? ` · dont ${kpis.shopSales} sans conseiller` : ''}
+            Ventes facturées{kpis.shopSales > 0 ? ` · dont ${kpis.shopSales} sans conseiller` : ''}
           </span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('thermomix')} className="admin-stat-card stats-link-card">
           <Package size={20} />
           <strong>{kpis.robots}</strong>
           <span>
             Thermomix vendus{kpis.robotsWithEffects > 0 ? ` · dont ${kpis.robotsWithEffects} avec effets` : ''}
           </span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('primes')} className="admin-stat-card stats-link-card">
           <Coins size={20} />
           <strong>{formatAmount(kpis.commissions)}</strong>
           <span>Primes générées</span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('conseillers')} className="admin-stat-card stats-link-card">
           <Users size={20} />
           <strong>{kpis.activeAdvisors}</strong>
           <span>
             Conseillers actifs{kpis.invitedAdvisors > 0 ? ` (+${kpis.invitedAdvisors} invités)` : ''}
           </span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('recrues')} className="admin-stat-card stats-link-card">
           <UserPlus size={20} />
           <strong>{kpis.recruits}</strong>
           <span>Recrues activées</span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('ateliers')} className="admin-stat-card stats-link-card">
           <Presentation size={20} />
           <strong>{kpis.workshopsDone}</strong>
           <span>Ateliers effectués</span>
-        </div>
-        <div className="admin-stat-card">
+        </Link>
+        <Link href={detailHref('clics')} className="admin-stat-card stats-link-card">
           <MousePointerClick size={20} />
           <strong>{kpis.clicks}</strong>
           <span>Clics sur les liens · {kpis.newClients} nouveaux clients</span>
-        </div>
+        </Link>
       </div>
 
       <h2 className="stats-subtitle">En ce moment</h2>
@@ -123,11 +126,11 @@ export default async function StatistiquesPage({
           <strong>{kpis.toInvoice}</strong>
           <span>Bons de commande à valider</span>
         </Link>
-        <div className="admin-stat-card">
+        <Link href={detailHref('encaissements')} className="admin-stat-card stats-link-card">
           <Hourglass size={20} />
           <strong>{formatAmount(kpis.outstanding)}</strong>
           <span>Reste à encaisser sur les ventes en cours</span>
-        </div>
+        </Link>
         <Link href="/admin-r/bons-de-commande" className="admin-stat-card stats-link-card">
           <TriangleAlert size={20} />
           <strong>{kpis.lateInstallments}</strong>
@@ -217,7 +220,7 @@ export default async function StatistiquesPage({
           ) : null}
         </div>
         <p className="admin-muted advisor-help">
-          {profile.total} vente(s) conseiller payée(s) sur la période. Les commandes en ligne n&apos;ont
+          {profile.total} vente(s) conseiller facturée(s) sur la période. Les commandes en ligne n&apos;ont
           pas de fiche client avec l&apos;âge et le sexe et ne sont donc pas comptées ici.
         </p>
         <div className="advisor-two-columns stats-profile">

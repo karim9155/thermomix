@@ -4,10 +4,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { fetchAll } from '@/lib/supabase/fetch-all'
 import { EMPTY_METRICS, metricsBetween, robotSkus, type Metrics } from '@/lib/conseiller/performance'
 
-// Dashboards and statistics (domain J). Everything is computed live from
-// the same definitions as grades and challenges (performance.ts): a sale
-// counts on the day it becomes fully paid, revenue is products TTC. The
-// one exception is the number of Thermomix sold (see robotsSold).
+// Dashboards and statistics (domain J), computed live.
+//
+// The network statistics count a sale on the day of its INVOICE, paid or
+// not, and revenue is the invoice total, delivery and timbre fiscal
+// included, so they match the shop's invoice book (see invoicedSales). Grades,
+// challenges, commissions and the advisor's own dashboard keep their rule
+// (performance.ts): a sale counts on the day it becomes fully paid.
 
 // ---------- PERIOD ----------
 
@@ -26,24 +29,117 @@ export function parsePeriod(params: { du?: string; au?: string }, today: string)
   return from <= to ? { from, to } : { from: to, to: from }
 }
 
-function nextDay(isoDate: string): string {
+export function nextDay(isoDate: string): string {
   const date = new Date(`${isoDate}T12:00:00Z`)
   date.setUTCDate(date.getUTCDate() + 1)
   return date.toISOString().slice(0, 10)
 }
 
-const startOf = (day: string) => `${day}T00:00:00+01:00`
+export const startOf = (day: string) => `${day}T00:00:00+01:00`
 
-function sumMetrics(all: Iterable<Metrics>): Metrics {
-  const total = { ...EMPTY_METRICS }
-  for (const m of all) {
-    total.sales += m.sales
-    total.robots += m.robots
-    total.revenue += m.revenue
-    total.revenueHT += m.revenueHT
-    total.recruits += m.recruits
+// ---------- INVOICED SALES ----------
+
+export type InvoicedSale = {
+  invoiceNumber: string
+  issuedAt: string
+  reference: string
+  clientName: string
+  advisorId: string | null
+  advisorName: string | null
+  source: string
+  /** The total the invoice prints: products, delivery and timbre fiscal. */
+  revenue: number
+  /** Products only, after discount, TTC and HT. */
+  productsTTC: number
+  revenueHT: number
+  /** Null while something is still owed. */
+  paidAt: string | null
+  birthYear: number | null
+  sex: string | null
+}
+
+type InvoicedRow = {
+  number: string
+  issued_at: string
+  invoice_total: number | string
+  order: {
+    reference: string
+    prenom: string | null
+    nom: string | null
+    source: string
+    status: string
+    sale_status: string | null
+    delivery_status: string
+    paid_at: string | null
+    subtotal_ht: number | string
+    total_ttc: number | string
+    advisor_id: string | null
+    advisor: { prenom: string; nom: string } | null
+    client: { annee_naissance: number | null; sexe: string | null } | null
+  } | null
+}
+
+/**
+ * Sales invoiced in the period, newest first, whether or not they are
+ * paid. Cancelled ones are left out. Every sales figure of the statistics
+ * page comes from this list, and so does the detail behind the cards, so
+ * the two always agree.
+ */
+export const invoicedSales = cache(async (from: string, to: string): Promise<InvoicedSale[]> => {
+  const supabase = createAdminClient()
+  const rows = (await fetchAll((start, end) =>
+    supabase
+      .from('invoices')
+      .select(
+        `id, number, issued_at, invoice_total:data->totals->totalTTC,
+         order:orders!invoices_order_id_fkey (
+           reference, prenom, nom, source, status, sale_status, delivery_status, paid_at,
+           subtotal_ht, total_ttc, advisor_id,
+           advisor:advisors!orders_advisor_id_fkey ( prenom, nom ),
+           client:clients!orders_client_id_fkey ( annee_naissance, sexe )
+         )`,
+      )
+      .eq('kind', 'facture')
+      .gte('issued_at', startOf(from))
+      .lt('issued_at', startOf(nextDay(to)))
+      .order('issued_at', { ascending: false })
+      // Imported invoices of one day share the same instant.
+      .order('year', { ascending: false })
+      .order('seq', { ascending: false })
+      .range(start, end),
+  )) as unknown as InvoicedRow[]
+
+  return rows.flatMap(({ order, ...invoice }) => {
+    if (!order || order.delivery_status === 'annulee' || order.sale_status === 'annule') return []
+    const paid = order.source === 'conseiller' ? order.sale_status === 'paye' : order.status === 'payee'
+    return [
+      {
+        invoiceNumber: invoice.number,
+        issuedAt: invoice.issued_at,
+        reference: order.reference,
+        clientName: `${order.prenom ?? ''} ${order.nom ?? ''}`.trim(),
+        advisorId: order.advisor_id,
+        advisorName: order.advisor ? `${order.advisor.prenom} ${order.advisor.nom}`.trim() : null,
+        source: order.source,
+        revenue: Number(invoice.invoice_total),
+        productsTTC: Number(order.total_ttc),
+        revenueHT: Number(order.subtotal_ht),
+        paidAt: paid ? order.paid_at : null,
+        birthYear: order.client?.annee_naissance ?? null,
+        sex: order.client?.sexe ?? null,
+      },
+    ]
+  })
+})
+
+type SalesTotal = { sales: number; revenue: number; revenueHT: number }
+
+function totalOf(sales: InvoicedSale[]): SalesTotal {
+  return {
+    sales: sales.length,
+    revenue: sales.reduce((sum, sale) => sum + sale.revenue, 0),
+    revenueHT: sales.reduce((sum, sale) => sum + sale.revenueHT, 0),
   }
-  return total
 }
 
 // ---------- THERMOMIX SOLD ----------
@@ -53,32 +149,64 @@ const NO_ADVISOR = ''
 
 type RobotsSold = { total: number; withEffects: number }
 
+export type SoldRobot = {
+  id: string
+  productName: string
+  serialNumber: string
+  soldAt: string
+  order: {
+    reference: string
+    prenom: string | null
+    nom: string | null
+    advisor_id: string | null
+    payment_method: string
+    advisor: { prenom: string; nom: string } | null
+  } | null
+}
+
 /**
- * Thermomix that left the stock for a client in the period, by advisor.
+ * Thermomix that left the stock for a client in the period, newest first.
  *
  * Unlike grades, challenges and commissions, which wait for the sale to be
  * fully paid, a machine counts the day it goes out: one sold with effects
  * is sold, even though its last effect is cashed months later. Read from
  * the serials, so a return to stock or an exchange stays right.
  */
-const robotsSold = cache(async (from: string, to: string): Promise<Map<string, RobotsSold>> => {
+export const soldRobots = cache(async (from: string, to: string): Promise<SoldRobot[]> => {
   const supabase = createAdminClient()
   const skus = await robotSkus()
   const rows = await fetchAll((start, end) =>
     supabase
       .from('product_units')
-      .select('id, sku, order:orders!product_units_order_id_fkey ( advisor_id, payment_method )')
+      .select(
+        `id, sku, serial_number, sold_at, product:products!product_units_sku_fkey ( name ),
+         order:orders!product_units_order_id_fkey (
+           reference, prenom, nom, advisor_id, payment_method,
+           advisor:advisors!orders_advisor_id_fkey ( prenom, nom )
+         )`,
+      )
       .eq('status', 'vendu')
       .gte('sold_at', startOf(from))
       .lt('sold_at', startOf(nextDay(to)))
+      .order('sold_at', { ascending: false })
       .order('id')
       .range(start, end),
   )
+  return rows
+    .filter((row) => skus.has(row.sku))
+    .map((row) => ({
+      id: row.id,
+      productName: (row.product as unknown as { name: string } | null)?.name ?? row.sku,
+      serialNumber: row.serial_number,
+      soldAt: row.sold_at,
+      order: row.order as unknown as SoldRobot['order'],
+    }))
+})
 
+/** The same machines, counted by advisor. */
+async function robotsSold(from: string, to: string): Promise<Map<string, RobotsSold>> {
   const sold = new Map<string, RobotsSold>()
-  for (const row of rows) {
-    if (!skus.has(row.sku)) continue
-    const order = row.order as unknown as { advisor_id: string | null; payment_method: string } | null
+  for (const { order } of await soldRobots(from, to)) {
     const key = order?.advisor_id ?? NO_ADVISOR
     const current = sold.get(key) ?? { total: 0, withEffects: 0 }
     current.total += 1
@@ -86,33 +214,6 @@ const robotsSold = cache(async (from: string, to: string): Promise<Map<string, R
     sold.set(key, current)
   }
   return sold
-})
-
-// ---------- SALES WITHOUT AN ADVISOR ----------
-
-/**
- * Fully paid sales no advisor is credited with, dated like the others by
- * the day they were paid. They belong in the shop's totals only: grades,
- * challenges and the leaderboard are about advisors.
- */
-async function shopOwnSales(period: Period): Promise<{ sales: number; revenue: number; revenueHT: number }> {
-  const supabase = createAdminClient()
-  const rows = await fetchAll((from, to) =>
-    supabase
-      .from('orders')
-      .select('id, subtotal_ht, total_ttc')
-      .is('advisor_id', null)
-      .eq('status', 'payee')
-      .gte('paid_at', startOf(period.from))
-      .lt('paid_at', startOf(nextDay(period.to)))
-      .order('id')
-      .range(from, to),
-  )
-  return {
-    sales: rows.length,
-    revenue: rows.reduce((sum, row) => sum + Number(row.total_ttc), 0),
-    revenueHT: rows.reduce((sum, row) => sum + Number(row.subtotal_ht), 0),
-  }
 }
 
 // ---------- NETWORK KPIs (J4) ----------
@@ -139,10 +240,10 @@ export async function getNetworkKpis(period: Period, today: string): Promise<Net
   const lower = startOf(period.from)
   const upper = startOf(nextDay(period.to))
 
-  const [metrics, shop, robots, advisors, commissions, toInvoice, installments, workshops, clicks, clients] =
+  const [metrics, invoiced, robots, advisors, commissions, toInvoice, installments, workshops, clicks, clients] =
     await Promise.all([
       metricsBetween(period.from, period.to),
-      shopOwnSales(period),
+      invoicedSales(period.from, period.to),
       robotsSold(period.from, period.to),
       supabase.from('advisors').select('status'),
       fetchAll((from, to) =>
@@ -191,13 +292,12 @@ export async function getNetworkKpis(period: Period, today: string): Promise<Net
   const statuses = (advisors.data ?? []).map((row) => row.status)
   const unpaid = installments.data ?? []
 
-  const network = sumMetrics(metrics.values())
+  const network = totalOf(invoiced)
+  const shop = totalOf(invoiced.filter((sale) => !sale.advisorId))
 
   return {
     ...network,
-    sales: network.sales + shop.sales,
-    revenue: network.revenue + shop.revenue,
-    revenueHT: network.revenueHT + shop.revenueHT,
+    recruits: [...metrics.values()].reduce((sum, row) => sum + row.recruits, 0),
     shopSales: shop.sales,
     shopRevenue: shop.revenue,
     robots: [...robots.values()].reduce((sum, row) => sum + row.total, 0),
@@ -227,8 +327,9 @@ export type LeaderboardRow = Metrics & {
 
 export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> {
   const supabase = createAdminClient()
-  const [metrics, robots, advisors, commissions] = await Promise.all([
+  const [metrics, invoiced, robots, advisors, commissions] = await Promise.all([
     metricsBetween(period.from, period.to),
+    invoicedSales(period.from, period.to),
     robotsSold(period.from, period.to),
     fetchAll((from, to) =>
       supabase
@@ -249,6 +350,12 @@ export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> 
     ).then((data) => ({ data })),
   ])
 
+  const salesByAdvisor = new Map<string, InvoicedSale[]>()
+  for (const sale of invoiced) {
+    if (!sale.advisorId) continue
+    salesByAdvisor.set(sale.advisorId, [...(salesByAdvisor.get(sale.advisorId) ?? []), sale])
+  }
+
   const earned = new Map<string, number>()
   for (const row of commissions.data ?? []) {
     earned.set(row.advisor_id, (earned.get(row.advisor_id) ?? 0) + Number(row.amount))
@@ -256,7 +363,8 @@ export async function getLeaderboard(period: Period): Promise<LeaderboardRow[]> 
 
   return (advisors.data ?? [])
     .map((advisor) => ({
-      ...(metrics.get(advisor.user_id) ?? EMPTY_METRICS),
+      ...totalOf(salesByAdvisor.get(advisor.user_id) ?? []),
+      recruits: metrics.get(advisor.user_id)?.recruits ?? 0,
       robots: robots.get(advisor.user_id)?.total ?? 0,
       advisorId: advisor.user_id,
       name: `${advisor.prenom} ${advisor.nom}`,
@@ -306,7 +414,7 @@ function ageBucket(age: number | null): string {
 }
 
 /**
- * Fully paid advisor sales in the period, by the client's age group and
+ * Advisor sales invoiced in the period, by the client's age group and
  * sex. Only order forms carry a client record with age and sex, so web
  * orders aren't in these figures. Every bucket is returned, empty ones
  * included, so the rows keep the same order from one period to the next.
@@ -315,18 +423,7 @@ export async function statsByClientProfile(
   period: Period,
   today: string,
 ): Promise<{ byAge: ProfileRow[]; bySex: ProfileRow[]; total: number }> {
-  const supabase = createAdminClient()
-  const data = await fetchAll((from, to) =>
-    supabase
-      .from('orders')
-      .select('id, total_ttc, client:clients!orders_client_id_fkey ( annee_naissance, sexe )')
-      .eq('source', 'conseiller')
-      .eq('sale_status', 'paye')
-      .gte('paid_at', startOf(period.from))
-      .lt('paid_at', startOf(nextDay(period.to)))
-      .order('id')
-      .range(from, to),
-  )
+  const data = (await invoicedSales(period.from, period.to)).filter((sale) => sale.source === 'conseiller')
 
   const year = Number(today.slice(0, 4))
   const age = new Map<string, ProfileRow>(
@@ -337,18 +434,16 @@ export async function statsByClientProfile(
     ['Femmes', 'Hommes', UNKNOWN].map((label) => [label, { label, sales: 0, revenue: 0 }]),
   )
 
-  for (const row of data ?? []) {
-    const client = row.client as unknown as { annee_naissance: number | null; sexe: string | null } | null
-    const revenue = Number(row.total_ttc)
-    const a = age.get(ageBucket(client?.annee_naissance ? year - client.annee_naissance : null))!
+  for (const { birthYear, sex: clientSex, revenue } of data) {
+    const a = age.get(ageBucket(birthYear ? year - birthYear : null))!
     a.sales += 1
     a.revenue += revenue
-    const s = sex.get(client?.sexe ? (sexLabels[client.sexe] ?? UNKNOWN) : UNKNOWN)!
+    const s = sex.get(clientSex ? (sexLabels[clientSex] ?? UNKNOWN) : UNKNOWN)!
     s.sales += 1
     s.revenue += revenue
   }
 
-  return { byAge: [...age.values()], bySex: [...sex.values()], total: (data ?? []).length }
+  return { byAge: [...age.values()], bySex: [...sex.values()], total: data.length }
 }
 
 // ---------- ADVISOR SNAPSHOT (J1, J10) ----------
