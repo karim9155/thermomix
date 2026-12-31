@@ -75,14 +75,18 @@ export function ChallengeCard({
 /** The rules of a challenge in plain words. */
 export function ChallengeRules({ challenge }: { challenge: Challenge }) {
   const label = CHALLENGE_METRIC_LABELS[challenge.metric]
-  const metric = label.charAt(0).toLowerCase() + label.slice(1)
+  const metric = (label.charAt(0).toLowerCase() + label.slice(1)).replace(' (TL)', '')
+  const winners =
+    challenge.winnersCount === 1
+      ? 'Le premier du classement gagne'
+      : `Les ${challenge.winnersCount} premiers du classement gagnent`
   const target = challenge.target !== null ? formatScore(challenge.metric, challenge.target) : null
 
   let rule: string
   if (challenge.winnersCount !== null && target) {
-    rule = `Les ${challenge.winnersCount} meilleur(s) classement(s) ayant atteint ${target} (${metric}) gagnent.`
+    rule = `${winners}, à condition d'avoir atteint ${target} (${metric}).`
   } else if (challenge.winnersCount !== null) {
-    rule = `Les ${challenge.winnersCount} meilleur(s) classement(s) (${metric}) gagnent.`
+    rule = `${winners} (${metric}).`
   } else {
     rule = `Tous ceux qui atteignent ${target} (${metric}) gagnent.`
   }

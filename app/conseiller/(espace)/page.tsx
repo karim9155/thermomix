@@ -79,7 +79,7 @@ export default async function ConseillerDashboardPage() {
           {program ? (
             <EarningProgramCard program={program} today={today} />
           ) : promotion && plan ? (
-            <PromotionCard status={promotion} settings={plan.settings} />
+            <PromotionCard status={promotion} settings={plan.settings} today={today} />
           ) : (
             <GradeProgressCard progress={progress} />
           )}

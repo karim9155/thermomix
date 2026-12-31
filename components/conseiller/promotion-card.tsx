@@ -10,9 +10,11 @@ import { PromotionMonths } from '@/components/conseiller/promotion-months'
 export function PromotionCard({
   status,
   settings,
+  today,
 }: {
   status: PromotionStatus
   settings: PlanSettings
+  today: string
 }) {
   if (status.grade === 'conseiller') {
     const rows = [
@@ -69,7 +71,10 @@ export function PromotionCard({
       <p className="admin-muted advisor-help">
         Il faut {settings.tlSales} ventes et {settings.tlRecruits} recrues dans le mois, au moins{' '}
         {settings.tlMonths} fois sur les {settings.tlWindow} derniers mois complets. Vous en êtes à{' '}
-        {status.monthsMet}. Premier bilan le {formatDay(status.judgedOn!)}.
+        {status.monthsMet}.
+        {status.judgedOn && status.judgedOn > today
+          ? ` Premier bilan le ${formatDay(status.judgedOn)}.`
+          : null}
       </p>
       <PromotionMonths months={status.months} settings={settings} />
     </section>
