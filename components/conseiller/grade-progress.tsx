@@ -7,13 +7,17 @@ import { formatDay } from '@/components/conseiller/sale-summary'
  * the criteria the next grade actually sets are shown.
  */
 export function GradeProgressCard({ progress }: { progress: GradeProgress }) {
-  const { current, next, metrics, windowFrom } = progress
+  const { current, next, isHighest, metrics, windowFrom } = progress
 
   if (!next) {
     return (
       <section className="admin-card">
         <h2>Mon grade : {current?.name ?? '—'}</h2>
-        <p className="admin-muted advisor-help">Vous avez atteint le grade le plus élevé. Bravo !</p>
+        <p className="admin-muted advisor-help">
+          {isHighest
+            ? 'Vous avez atteint le grade le plus élevé. Bravo !'
+            : "Aucun autre grade n'est ouvert pour le moment."}
+        </p>
       </section>
     )
   }

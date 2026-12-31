@@ -30,7 +30,18 @@ export async function generateMetadata({ params }: { params: Promise<{ mois: str
   return { title: month ? `Rémunération ${formatMonth(month)}` : 'Rémunération' }
 }
 
-const KINDS: CommissionKind[] = ['vente', 'installation', 'recrutement', 'challenge', 'ajustement', 'report']
+const KINDS: CommissionKind[] = [
+  'vente',
+  'palier',
+  'installation',
+  'recrutement',
+  'equipe',
+  'nomination',
+  'promote_out',
+  'challenge',
+  'ajustement',
+  'report',
+]
 
 export default async function PeriodePage({
   params,

@@ -4134,6 +4134,20 @@ footer {
   margin-bottom: 16px;
 }
 
+.plan-block {
+  margin-bottom: 24px;
+}
+.plan-amounts-table input {
+  width: 100%;
+  min-width: 90px;
+  border: 1px solid #d7dcda;
+  border-radius: 7px;
+  padding: 9px 11px;
+  outline-color: var(--brand-green);
+  font: inherit;
+  text-align: right;
+}
+
 .advisor-progress-list {
   list-style: none;
   margin: 0 0 16px;

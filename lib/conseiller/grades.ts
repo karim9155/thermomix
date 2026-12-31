@@ -2,6 +2,7 @@ import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logActivity, type ActorRole } from '@/lib/conseiller/activity'
 import { EMPTY_METRICS, metricsBetween, windowStart, type Metrics } from '@/lib/conseiller/performance'
+import { isPlanLaunched } from '@/lib/conseiller/success-plan'
 import type { GradeCriteria, GradeDetail, GradeFormValues } from '@/lib/conseiller/format'
 
 // Grades (domain F): the grades themselves (F1–F2), who meets which
@@ -21,10 +22,9 @@ type GradeRow = {
   min_sales: number
   min_recruits: number
   period_months: number
+  /** Absent until migration 0043 has been run. */
+  plan_key?: string | null
 }
-
-const GRADE_SELECT =
-  'id, name, rank, description, is_archived, min_revenue, min_sales, min_recruits, period_months'
 
 function mapCriteria(row: GradeRow): GradeCriteria {
   return {
@@ -39,7 +39,7 @@ function mapCriteria(row: GradeRow): GradeCriteria {
 export async function listGradesDetailed(): Promise<GradeDetail[]> {
   const supabase = createAdminClient()
   const [grades, advisors] = await Promise.all([
-    supabase.from('grades').select(GRADE_SELECT).order('rank', { ascending: true }),
+    supabase.from('grades').select('*').order('rank', { ascending: true }),
     supabase.from('advisors').select('grade_id').neq('status', 'suspendu'),
   ])
   if (grades.error) throw new Error(grades.error.message)
@@ -55,6 +55,7 @@ export async function listGradesDetailed(): Promise<GradeDetail[]> {
     rank: row.rank,
     description: row.description,
     isArchived: row.is_archived,
+    planKey: row.plan_key ?? null,
     criteria: mapCriteria(row),
     advisorCount: counts.get(row.id) ?? 0,
   }))
@@ -136,6 +137,8 @@ export async function updateGrade(id: string, values: GradeFormValues, actor: Ac
  * Archives or restores a grade (F1). An archived grade can no longer be
  * given to anyone; advisors who hold it keep it until moved. The last
  * active grade can't be archived — new advisors need one to start on.
+ * The "Plan du succès" grades stay archived until the plan is launched:
+ * nothing pays their bonuses before that.
  */
 export async function setGradeArchived(id: string, archived: boolean, actor: Actor): Promise<void> {
   const supabase = createAdminClient()
@@ -147,6 +150,11 @@ export async function setGradeArchived(id: string, archived: boolean, actor: Act
       .eq('is_archived', false)
       .neq('id', id)
     if (!count) throw new Error('Impossible d’archiver le dernier grade actif.')
+  } else {
+    const { data: grade } = await supabase.from('grades').select('*').eq('id', id).maybeSingle()
+    if (grade?.plan_key && !(await isPlanLaunched())) {
+      throw new Error('Ce grade sera disponible au lancement du Plan du succès.')
+    }
   }
 
   const { error } = await supabase.from('grades').update({ is_archived: archived }).eq('id', id)
@@ -163,6 +171,11 @@ export async function setGradeArchived(id: string, archived: boolean, actor: Act
 }
 
 // ---------- EVALUATION (F4, F5) ----------
+
+/** Grades reached through the "Plan du succès", never on these criteria. */
+function isPlanGrade(grade: GradeDetail): boolean {
+  return grade.planKey !== null && grade.planKey !== 'conseiller'
+}
 
 export function hasCriteria(criteria: GradeCriteria): boolean {
   return criteria.minRevenue > 0 || criteria.minSales > 0 || criteria.minRecruits > 0
@@ -211,13 +224,14 @@ export async function evaluateAdvisors(today: string): Promise<GradeEvaluation[]
     listGradesDetailed(),
     supabase.from('advisors').select('user_id, prenom, nom, grade_id').eq('status', 'actif'),
   ])
-  const active = grades.filter((grade) => !grade.isArchived)
+  // The plan's own grades have their own rules (lib/conseiller/promotions.ts).
+  const active = grades.filter((grade) => !grade.isArchived && !isPlanGrade(grade))
   const byPeriod = await metricsByPeriod(active, today)
   const gradeById = new Map(grades.map((grade) => [grade.id, grade]))
 
   return (advisors.data ?? []).flatMap((advisor) => {
     const current = gradeById.get(advisor.grade_id)
-    if (!current) return []
+    if (!current || isPlanGrade(current)) return []
 
     const metricsFor = (grade: GradeDetail) =>
       byPeriod.get(grade.criteria.periodMonths)?.get(advisor.user_id) ?? EMPTY_METRICS
@@ -250,6 +264,8 @@ export async function evaluateAdvisors(today: string): Promise<GradeEvaluation[]
 export type GradeProgress = {
   current: GradeDetail | null
   next: GradeDetail | null
+  /** No grade above, not even one that isn't available yet. */
+  isHighest: boolean
   /** Measured over the NEXT grade's window, since that's what counts. */
   metrics: Metrics
   windowFrom: string
@@ -264,11 +280,16 @@ export async function getGradeProgress(advisorId: string, today: string): Promis
 
   const current = grades.find((grade) => grade.id === advisor.data?.grade_id) ?? null
   const next =
-    grades.find((grade) => !grade.isArchived && current !== null && grade.rank > current.rank) ?? null
+    grades.find(
+      (grade) =>
+        !grade.isArchived && !isPlanGrade(grade) && current !== null && grade.rank > current.rank,
+    ) ?? null
 
   const months = (next ?? current)?.criteria.periodMonths ?? 3
   const from = windowStart(today, months)
   const metrics = (await metricsBetween(from, today, advisorId)).get(advisorId) ?? EMPTY_METRICS
 
-  return { current, next, metrics, windowFrom: from }
+  const isHighest = !grades.some((grade) => current !== null && grade.rank > current.rank)
+
+  return { current, next, isHighest, metrics, windowFrom: from }
 }

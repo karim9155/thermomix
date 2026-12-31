@@ -10,6 +10,8 @@ import {
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { formatAmount, formatMonth } from '@/lib/conseiller/format'
 import { formatDay } from '@/components/conseiller/sale-summary'
+import { PendingBonuses } from '@/components/conseiller/pending-bonuses'
+import { listPendingBonuses } from '@/lib/conseiller/success-plan'
 import { CommissionLines } from '@/components/conseiller/commission-lines'
 
 export const metadata = { title: 'Ma rémunération' }
@@ -23,7 +25,10 @@ export default async function MaRemunerationPage({
   const { mois } = await searchParams
 
   // Always the signed-in advisor's own id, from the guard.
-  const months = await listAdvisorMonths(advisor.id)
+  const [months, pending] = await Promise.all([
+    listAdvisorMonths(advisor.id),
+    listPendingBonuses(advisor.id),
+  ])
   const currentMonth = `${todayInTunis().slice(0, 7)}-01`
   const selected = monthFromParam(mois) ?? currentMonth
   const entries = await listEntries({ advisorId: advisor.id, month: selected })
@@ -66,6 +71,17 @@ export default async function MaRemunerationPage({
         Une prime est acquise quand la vente est entièrement payée. Les gains d&apos;un mois vous sont
         versés à partir du 15 du mois suivant.
       </p>
+
+      {pending.length > 0 ? (
+        <section className="admin-card plan-block">
+          <h2>Bonus en attente</h2>
+          <p className="admin-muted advisor-help">
+            Gagnés pendant un mois où vous n&apos;avez pas vendu. Ils vous seront versés dès votre
+            prochaine vente de Thermomix facturée.
+          </p>
+          <PendingBonuses bonuses={pending} />
+        </section>
+      ) : null}
 
       <div className="admin-detail-grid">
         <section className="admin-card">

@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fetchAll } from '@/lib/supabase/fetch-all'
+import { tallyPlanAwards, type AwardBonusRow, type PlanAwards } from '@/lib/conseiller/plan-awards'
 
 // What an advisor achieved over a date range — the numbers behind grade
 // criteria (F4) and challenge rankings (H5). One definition for both, so
@@ -126,6 +127,33 @@ export const robotSkus = cache(async (): Promise<Set<string>> => {
   const supabase = createAdminClient()
   const { data } = await supabase.from('products').select('sku').eq('category', 'robot')
   return new Set((data ?? []).map((row) => row.sku))
+})
+
+/**
+ * Team sales and Promote Outs between two days (inclusive), from the
+ * bonuses of the "Plan du succès" (migrations 0044 and 0046). Team sales
+ * are dated by the day they were fully paid, like every other metric here.
+ */
+export const planAwardsBetween = cache(async function planAwardsBetween(
+  from: string,
+  to: string,
+): Promise<Map<string, PlanAwards>> {
+  const supabase = createAdminClient()
+  const [rows, skus] = await Promise.all([
+    fetchAll((first, last) =>
+      supabase
+        .from('success_plan_bonuses')
+        .select('advisor_id, kind, orders ( order_items ( sku, quantity ) )')
+        .in('kind', ['equipe', 'promote_out'])
+        .eq('cancelled', false)
+        .gte('event_date', from)
+        .lte('event_date', to)
+        .order('id')
+        .range(first, last),
+    ),
+    robotSkus(),
+  ])
+  return tallyPlanAwards(rows as unknown as AwardBonusRow[], skus)
 })
 
 /** The first day of the window that ends today and spans `months` months. */

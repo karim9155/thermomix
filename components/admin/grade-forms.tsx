@@ -44,6 +44,16 @@ export function GradeForm({ grade, nextRank }: { grade?: GradeDetail; nextRank?:
           Description (facultatif)
           <input name="description" defaultValue={grade?.description ?? ''} />
         </label>
+        {grade?.planKey ? (
+          <>
+            {/* Set in the "Plan du succès"; kept as they are. */}
+            <input type="hidden" name="minRevenue" value={String(grade.criteria.minRevenue)} />
+            <input type="hidden" name="minSales" value={String(grade.criteria.minSales)} />
+            <input type="hidden" name="minRecruits" value={String(grade.criteria.minRecruits)} />
+            <input type="hidden" name="periodMonths" value={String(grade.criteria.periodMonths)} />
+          </>
+        ) : (
+        <>
         <label>
           Chiffre d&apos;affaires minimum (TND TTC)
           <input
@@ -77,6 +87,8 @@ export function GradeForm({ grade, nextRank }: { grade?: GradeDetail; nextRank?:
             required
           />
         </label>
+        </>
+        )}
         {grade ? null : (
           <>
             <label>
@@ -96,7 +108,11 @@ export function GradeForm({ grade, nextRank }: { grade?: GradeDetail; nextRank?:
         ) : state.success ? (
           <p className="admin-saved-message">{grade ? 'Grade enregistré.' : 'Grade créé.'}</p>
         ) : (
-          <span className="admin-muted advisor-table-sub">0 = pas d&apos;exigence sur ce critère.</span>
+          <span className="admin-muted advisor-table-sub">
+            {grade?.planKey
+              ? 'Les critères se règlent dans le Plan du succès.'
+              : "0 = pas d'exigence sur ce critère."}
+          </span>
         )}
         <button type="submit" className="primary-button" disabled={pending}>
           {pending ? 'Enregistrement…' : grade ? 'Enregistrer' : 'Créer le grade'}

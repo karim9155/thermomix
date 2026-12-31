@@ -1,7 +1,12 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logActivity, type ActorRole } from '@/lib/conseiller/activity'
-import { EMPTY_METRICS, metricsBetween, type Metrics } from '@/lib/conseiller/performance'
+import {
+  EMPTY_METRICS,
+  metricsBetween,
+  planAwardsBetween,
+  type Metrics,
+} from '@/lib/conseiller/performance'
 import type {
   Challenge,
   ChallengeFormValues,
@@ -26,6 +31,8 @@ type ChallengeRow = {
   description: string | null
   image_url: string | null
   metric: ChallengeMetric
+  grade_id: string | null
+  grades: { name: string } | null
   target: number | null
   winners_count: number | null
   reward_label: string | null
@@ -37,7 +44,7 @@ type ChallengeRow = {
 }
 
 const CHALLENGE_SELECT =
-  'id, title, description, image_url, metric, target, winners_count, reward_label, prize_amount, starts_on, ends_on, status, closed_at'
+  'id, title, description, image_url, metric, grade_id, grades ( name ), target, winners_count, reward_label, prize_amount, starts_on, ends_on, status, closed_at'
 
 function mapChallenge(row: ChallengeRow): Challenge {
   return {
@@ -46,6 +53,8 @@ function mapChallenge(row: ChallengeRow): Challenge {
     description: row.description,
     imageUrl: row.image_url,
     metric: row.metric,
+    gradeId: row.grade_id,
+    gradeName: row.grades?.name ?? null,
     target: row.target === null ? null : Number(row.target),
     winnersCount: row.winners_count,
     rewardLabel: row.reward_label,
@@ -65,7 +74,7 @@ export async function listChallenges(options: { visibleOnly?: boolean } = {}): P
 
   const { data, error } = await query
   if (error) throw new Error(error.message)
-  return ((data ?? []) as ChallengeRow[]).map(mapChallenge)
+  return ((data ?? []) as unknown as ChallengeRow[]).map(mapChallenge)
 }
 
 export async function getChallenge(
@@ -78,7 +87,7 @@ export async function getChallenge(
 
   const { data, error } = await query.maybeSingle()
   if (error) throw new Error(error.message)
-  return data ? mapChallenge(data as ChallengeRow) : undefined
+  return data ? mapChallenge(data as unknown as ChallengeRow) : undefined
 }
 
 function toColumns(values: ChallengeFormValues) {
@@ -86,6 +95,7 @@ function toColumns(values: ChallengeFormValues) {
     title: values.title,
     description: values.description || null,
     metric: values.metric,
+    grade_id: values.gradeId,
     target: values.target,
     winners_count: values.winnersCount,
     reward_label: values.rewardLabel || null,
@@ -216,7 +226,10 @@ export async function setChallengeImage(id: string, file: File): Promise<void> {
 
 // ---------- RANKING (H4, H5) ----------
 
-function scoreOf(metric: ChallengeMetric, metrics: Metrics): number {
+function scoreOf(
+  metric: Exclude<ChallengeMetric, 'equipe' | 'promote_out'>,
+  metrics: Metrics,
+): number {
   switch (metric) {
     case 'ventes':
       return metrics.sales
@@ -229,24 +242,44 @@ function scoreOf(metric: ChallengeMetric, metrics: Metrics): number {
   }
 }
 
+/** Everyone's score on a metric; absent = 0. */
+async function scoresBetween(
+  metric: ChallengeMetric,
+  from: string,
+  to: string,
+): Promise<(advisorId: string) => number> {
+  if (metric === 'equipe' || metric === 'promote_out') {
+    const awards = await planAwardsBetween(from, to)
+    return (advisorId) =>
+      awards.get(advisorId)?.[metric === 'equipe' ? 'teamRobots' : 'promoteOuts'] ?? 0
+  }
+  const metrics = await metricsBetween(from, to)
+  return (advisorId) => scoreOf(metric, metrics.get(advisorId) ?? EMPTY_METRICS)
+}
+
 /**
  * Every active advisor's score over the challenge's dates, best first.
  * A running challenge is measured up to today; a future one ranks
- * nobody yet.
+ * nobody yet. A challenge kept to one grade ranks those who hold it now.
  */
 export async function rankChallenge(challenge: Challenge, today: string): Promise<RankingRow[]> {
   if (challenge.startsOn > today) return []
 
   const until = challenge.endsOn < today ? challenge.endsOn : today
   const supabase = createAdminClient()
-  const [metrics, advisors] = await Promise.all([
-    metricsBetween(challenge.startsOn, until),
-    supabase.from('advisors').select('user_id, prenom, nom').eq('status', 'actif'),
+  let participants = supabase
+    .from('advisors')
+    .select('user_id, prenom, nom')
+    .eq('status', 'actif')
+  if (challenge.gradeId) participants = participants.eq('grade_id', challenge.gradeId)
+  const [scoreFor, advisors] = await Promise.all([
+    scoresBetween(challenge.metric, challenge.startsOn, until),
+    participants,
   ])
 
   const rows = (advisors.data ?? [])
     .map((advisor) => {
-      const score = scoreOf(challenge.metric, metrics.get(advisor.user_id) ?? EMPTY_METRICS)
+      const score = scoreFor(advisor.user_id)
       return {
         advisorId: advisor.user_id,
         // First name and initial: this list is shown to every advisor.

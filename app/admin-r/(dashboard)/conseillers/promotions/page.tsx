@@ -2,7 +2,10 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { evaluateAdvisors } from '@/lib/conseiller/grades'
 import { todayInTunis } from '@/lib/conseiller/sales'
+import { listPromotionStatus } from '@/lib/conseiller/promotions'
+import { getSuccessPlan } from '@/lib/conseiller/success-plan'
 import { formatAmount } from '@/lib/conseiller/format'
+import { PlanPromotions } from '@/components/admin/plan-promotions'
 import { PromoteButton } from '@/components/admin/grade-forms'
 import { requireStaffPage } from '@/lib/admin/guard'
 import { can } from '@/lib/admin/permissions'
@@ -14,7 +17,12 @@ export const metadata = { title: 'Promotions proposées' }
 export default async function PromotionsPage() {
   const staff = await requireStaffPage('conseillers')
   const canWrite = can(staff, 'conseillers', 'write')
-  const evaluations = await evaluateAdvisors(todayInTunis())
+  const today = todayInTunis()
+  const [evaluations, plan, statuses] = await Promise.all([
+    evaluateAdvisors(today),
+    getSuccessPlan(),
+    listPromotionStatus(),
+  ])
   const proposals = evaluations.filter((entry) => entry.proposed)
   const below = evaluations.filter((entry) => !entry.meetsCurrent && !entry.proposed)
 
@@ -25,6 +33,12 @@ export default async function PromotionsPage() {
         <ArrowLeft size={16} /> Retour aux conseillers
       </Link>
       <h1>Promotions proposées</h1>
+      {plan?.started ? (
+        <PlanPromotions statuses={statuses} settings={plan.settings} today={today} />
+      ) : null}
+
+      {plan?.started && proposals.length === 0 ? null : (
+      <>
       <p className="admin-muted advisor-help">
         Calculé en direct à partir des ventes entièrement payées et des recrues activées. Rien ne
         change tant que vous ne validez pas.
@@ -77,6 +91,9 @@ export default async function PromotionsPage() {
             </PagedBody>
           </table>
         </div>
+      )}
+
+      </>
       )}
 
       {below.length > 0 ? (

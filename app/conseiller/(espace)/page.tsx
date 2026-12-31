@@ -6,6 +6,12 @@ import { getAdvisorDetail, listApplications } from '@/lib/conseiller/network'
 import { listActivity } from '@/lib/conseiller/activity'
 import { ActivityFeed } from '@/components/conseiller/activity-feed'
 import { GradeProgressCard } from '@/components/conseiller/grade-progress'
+import { EarningProgramCard } from '@/components/conseiller/earning-program-card'
+import { listEarningPrograms } from '@/lib/conseiller/earning-programs'
+import { PromotionCard } from '@/components/conseiller/promotion-card'
+import { listPromotionStatus } from '@/lib/conseiller/promotions'
+import { PlanMonthCard } from '@/components/conseiller/plan-month-card'
+import { getPlanMonth, getSuccessPlan } from '@/lib/conseiller/success-plan'
 import { getGradeProgress } from '@/lib/conseiller/grades'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { getAdvisorSnapshot } from '@/lib/conseiller/stats'
@@ -18,12 +24,16 @@ export default async function ConseillerDashboardPage() {
 
   // Always the signed-in advisor's own id, from the guard — never the URL.
   const today = todayInTunis()
-  const [advisor, applications, activity, progress, snapshot] = await Promise.all([
+  const [advisor, applications, activity, progress, snapshot, [program], [promotion], plan, planMonth] = await Promise.all([
     getAdvisorDetail(session.id),
     listApplications({ sponsorId: session.id }),
     listActivity({ advisorId: session.id, limit: 10 }),
     getGradeProgress(session.id, today),
     getAdvisorSnapshot(session.id, today),
+    listEarningPrograms(session.id),
+    listPromotionStatus(session.id),
+    getSuccessPlan(),
+    getPlanMonth(session.id),
   ])
 
   if (!advisor) notFound()
@@ -65,7 +75,14 @@ export default async function ConseillerDashboardPage() {
 
       <div className="admin-detail-grid">
         <div className="admin-detail-main">
-          <GradeProgressCard progress={progress} />
+          {planMonth ? <PlanMonthCard month={planMonth} /> : null}
+          {program ? (
+            <EarningProgramCard program={program} today={today} />
+          ) : promotion && plan ? (
+            <PromotionCard status={promotion} settings={plan.settings} />
+          ) : (
+            <GradeProgressCard progress={progress} />
+          )}
 
           <section className="admin-card">
             <h2>Mon code d&apos;affiliation</h2>

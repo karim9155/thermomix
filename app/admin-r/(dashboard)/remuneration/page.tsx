@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { listPeriodSummaries, listRules, monthParam } from '@/lib/conseiller/remuneration'
 import { listAdvisors, listGrades } from '@/lib/conseiller/network'
+import { getSuccessPlan } from '@/lib/conseiller/success-plan'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { formatAmount, formatMonth } from '@/lib/conseiller/format'
 import { formatDay } from '@/components/conseiller/sale-summary'
@@ -19,12 +20,15 @@ export const metadata = { title: 'Rémunération' }
 export default async function RemunerationPage() {
   const staff = await requireStaffPage('remuneration')
   const canWrite = can(staff, 'remuneration', 'write')
-  const [periods, rules, grades, advisors] = await Promise.all([
+  const [periods, rules, allGrades, advisors, plan] = await Promise.all([
     listPeriodSummaries(),
     listRules(),
     listGrades(),
     listAdvisors(),
+    getSuccessPlan(),
   ])
+  // The plan's other grades follow Conseiller here (migration 0044).
+  const grades = allGrades.filter((grade) => !grade.planKey || grade.planKey === 'conseiller')
   const today = todayInTunis()
   const currentMonth = `${today.slice(0, 7)}-01`
 
@@ -109,6 +113,15 @@ export default async function RemunerationPage() {
       <div className="advisor-two-columns">
         <section className="admin-card">
           <h2>Montants par grade</h2>
+          {plan?.startsOn ? (
+            <p className="admin-muted advisor-help">
+              Les ventes facturées à partir de {formatMonth(plan.startsOn)} suivent le{' '}
+              <Link href="/admin-r/conseillers/plan-du-succes" className="admin-table-link">
+                Plan du succès
+              </Link>
+              . Pour les ventes antérieures, Newcomer, JTL et TL touchent les montants du Conseiller.
+            </p>
+          ) : null}
           <div className="admin-table-scroll advisor-card-gap">
             <table className="admin-table">
               <thead>

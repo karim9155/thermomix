@@ -68,7 +68,7 @@ export async function listGrades(): Promise<Grade[]> {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('grades')
-    .select('id, name, rank')
+    .select('id, name, rank, planKey:plan_key')
     .eq('is_archived', false)
     .order('rank', { ascending: true })
 

@@ -647,6 +647,10 @@ export async function invoiceSale(
     entityId: reference,
     details: { totalDu: totalDue, fraisLivraison: deliveryFee, timbreFiscal },
   })
+
+  // Under the "Plan du succès", an invoiced sale makes its advisor active
+  // for the month, which can release bonuses that were waiting.
+  await reconcileSaleCommission(sale.id, actor.id)
 }
 
 async function clientAccountId(clientId: string): Promise<string | null> {

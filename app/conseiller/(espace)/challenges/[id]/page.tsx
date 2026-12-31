@@ -86,8 +86,14 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
             <section className="admin-card">
               <h2>{phase === 'termine' ? 'Classement final (en attente de validation)' : 'Classement en direct'}</h2>
               <p className="admin-muted advisor-help">
-                Mon score : <strong>{formatScore(challenge.metric, mine?.score ?? 0)}</strong>
-                {mine && mine.score > 0 ? ` · ${mine.rank}ᵉ` : ''}
+                {!mine && challenge.gradeName ? (
+                  `Challenge réservé au grade ${challenge.gradeName}`
+                ) : (
+                  <>
+                    Mon score : <strong>{formatScore(challenge.metric, mine?.score ?? 0)}</strong>
+                    {mine && mine.score > 0 ? ` · ${mine.rank}ᵉ` : ''}
+                  </>
+                )}
                 {challenge.target !== null
                   ? ` · seuil : ${formatScore(challenge.metric, challenge.target)}`
                   : ''}

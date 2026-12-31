@@ -21,6 +21,13 @@ import {
 } from '@/components/admin/advisor-edit-forms'
 import { AffiliateCodeControls } from '@/components/admin/affiliate-code-controls'
 import { affiliateUrl, getAffiliateStats } from '@/lib/conseiller/affiliation'
+import { listEarningPrograms } from '@/lib/conseiller/earning-programs'
+import { PlanMonthCard } from '@/components/conseiller/plan-month-card'
+import { PendingBonuses } from '@/components/conseiller/pending-bonuses'
+import { PromotionMonths } from '@/components/conseiller/promotion-months'
+import { listPromotionStatus } from '@/lib/conseiller/promotions'
+import { getPlanMonth, getSuccessPlan, listPendingBonuses } from '@/lib/conseiller/success-plan'
+import { promotionProgress } from '@/lib/conseiller/success-plan-format'
 import { getAdvisorSnapshot } from '@/lib/conseiller/stats'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import { requireStaffPage } from '@/lib/admin/guard'
@@ -47,7 +54,7 @@ export default async function ConseillerDetailPage({
   // Anything that isn't a uuid would only reach Postgres to fail its cast.
   if (!z.uuid().safeParse(id).success) notFound()
 
-  const [advisor, grades, advisors, activity, applications, affiliate, snapshot] = await Promise.all([
+  const [advisor, grades, advisors, activity, applications, affiliate, snapshot, [program], plan, planMonth, pendingBonuses, [promotion]] = await Promise.all([
     getAdvisorDetail(id),
     listGrades(),
     listAdvisors(),
@@ -55,9 +62,15 @@ export default async function ConseillerDetailPage({
     listApplications({ sponsorId: id }),
     getAffiliateStats(id),
     getAdvisorSnapshot(id, todayInTunis()),
+    listEarningPrograms(id),
+    getSuccessPlan(),
+    getPlanMonth(id),
+    listPendingBonuses(id),
+    listPromotionStatus(id),
   ])
 
   if (!advisor) notFound()
+  const promotionStarted = plan?.started ?? false
 
   // An advisor can't be moved under themselves or anyone in their branch.
   const excluded = subtreeIds(advisors, advisor.id)
@@ -155,6 +168,38 @@ export default async function ConseillerDetailPage({
               </div>
             </dl>
           </section>
+
+          {/* "Plan du succès": nothing here until it has started. */}
+          {planMonth ? <PlanMonthCard month={planMonth} /> : null}
+          {pendingBonuses.length > 0 ? (
+            <section className="admin-card">
+              <h2>Bonus en attente</h2>
+              <p className="admin-muted advisor-help">
+                Gagnés pendant un mois sans vente personnelle, versés avec le prochain mois où il vend.
+              </p>
+              <PendingBonuses bonuses={pendingBonuses} />
+            </section>
+          ) : null}
+          {promotion && plan ? (
+            <section className="admin-card">
+              <h2>{promotion.grade === 'tl' ? 'Maintien du grade' : 'Vers le grade suivant'}</h2>
+              <p className="admin-muted advisor-help">
+                {promotionProgress(promotion, plan.settings)}
+                {promotion.qualified || promotion.below ? (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <Link href="/admin-r/conseillers/promotions" className="admin-table-link">
+                      À valider
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+              {promotion.grade === 'conseiller' ? null : (
+                <PromotionMonths months={promotion.months} settings={plan.settings} />
+              )}
+            </section>
+          ) : null}
 
           <section className="admin-card">
             <h2>Informations</h2>
@@ -344,6 +389,24 @@ export default async function ConseillerDetailPage({
         <aside className="admin-detail-side">
           <section className="admin-card">
             <h2>Grade</h2>
+            {program ? (
+              <p className="admin-muted advisor-help">
+                Newcomer : {program.sold} vente(s) sur {program.goal}. Pour le passer Conseiller, terminez
+                son{' '}
+                <Link href="/admin-r/conseillers/earning-program" className="admin-table-link">
+                  Earning Program
+                </Link>
+                .
+              </p>
+            ) : promotionStarted ? (
+              <p className="admin-muted advisor-help">
+                Pour devenir JTL ou TL, passez par les{' '}
+                <Link href="/admin-r/conseillers/promotions" className="admin-table-link">
+                  promotions proposées
+                </Link>
+                . Un changement fait ici ne verse pas les bonus de nomination et de Promote Out.
+              </p>
+            ) : null}
             <AdvisorGradeForm
               advisorId={advisor.id}
               currentGradeId={advisor.gradeId}

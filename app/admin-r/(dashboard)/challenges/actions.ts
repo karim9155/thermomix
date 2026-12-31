@@ -36,6 +36,7 @@ function readForm(formData: FormData) {
     title: String(formData.get('title') ?? ''),
     description: String(formData.get('description') ?? ''),
     metric: formData.get('metric'),
+    gradeId: String(formData.get('gradeId') ?? ''),
     target: String(formData.get('target') ?? ''),
     winnersCount: String(formData.get('winnersCount') ?? ''),
     rewardLabel: String(formData.get('rewardLabel') ?? ''),

@@ -1,9 +1,9 @@
 import Link from 'next/link'
-import { Activity, ArrowUpCircle, Award, Inbox, Network, UserPlus } from 'lucide-react'
+import { Activity, ArrowUpCircle, Award, Gift, Inbox, Network, Target, UserPlus } from 'lucide-react'
 import { countPendingApplications, listAdvisors } from '@/lib/conseiller/network'
 import { AdvisorsTable } from '@/components/admin/advisors-table'
 import { requireStaffPage } from '@/lib/admin/guard'
-import { hasFlag } from '@/lib/admin/permissions'
+import { can, hasFlag } from '@/lib/admin/permissions'
 
 export const metadata = { title: 'Conseillers' }
 
@@ -35,6 +35,14 @@ export default async function ConseillersPage() {
         </Link>
         <Link href="/admin-r/conseillers/grades" className="admin-tab">
           <Award size={14} /> Grades
+        </Link>
+        {can(staff, 'plan', 'read') ? (
+          <Link href="/admin-r/conseillers/plan-du-succes" className="admin-tab">
+            <Target size={14} /> Plan du succès
+          </Link>
+        ) : null}
+        <Link href="/admin-r/conseillers/earning-program" className="admin-tab">
+          <Gift size={14} /> Earning Program
         </Link>
         <Link href="/admin-r/conseillers/promotions" className="admin-tab">
           <ArrowUpCircle size={14} /> Promotions proposées

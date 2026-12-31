@@ -21,6 +21,8 @@ import {
   matriculeField,
   updateAdvisorSchema,
 } from '@/lib/conseiller/format'
+import { closeEarningProgram } from '@/lib/conseiller/earning-programs'
+import { confirmDemotion, confirmPromotion } from '@/lib/conseiller/promotions'
 import { regenerateAffiliateCode, setAffiliateCodeActive } from '@/lib/conseiller/affiliation'
 
 export type ActionState = { error?: string; success?: boolean }
@@ -182,6 +184,70 @@ export async function changeGradeAction(
     return { error: message(error) }
   }
   revalidateAdvisor(advisorId)
+  return { success: true }
+}
+
+export async function closeEarningProgramAction(
+  advisorId: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = z
+    .object({
+      outcome: z.enum(['gagne', 'achat', 'abandon'], { message: 'Choisissez une issue.' }),
+      reference: z.string().trim().max(40, 'Référence trop longue.'),
+    })
+    .safeParse({ outcome: formData.get('outcome'), reference: formData.get('reference') ?? '' })
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Données invalides.' }
+  }
+
+  const { outcome, reference } = parsed.data
+  try {
+    await closeEarningProgram(advisorId, outcome, reference || null, await adminActor())
+  } catch (error) {
+    return { error: message(error) }
+  }
+  revalidateAdvisor(advisorId)
+  revalidatePath('/admin-r/conseillers/earning-program')
+  revalidatePath('/admin-r/remuneration', 'layout')
+  return { success: true }
+}
+
+function revalidatePromotion(advisorId: string) {
+  revalidateAdvisor(advisorId)
+  revalidatePath('/admin-r/conseillers/promotions')
+  revalidatePath('/admin-r/remuneration', 'layout')
+}
+
+export async function confirmPromotionAction(
+  advisorId: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = z
+    .iso.date("Indiquez la date de la lettre d'intention signée.")
+    .nullable()
+    .safeParse(formData.get('letterSignedOn'))
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Données invalides.' }
+
+  try {
+    await confirmPromotion(advisorId, parsed.data, await adminActor())
+  } catch (error) {
+    return { error: message(error) }
+  }
+  revalidatePromotion(advisorId)
+  return { success: true }
+}
+
+export async function confirmDemotionAction(advisorId: string): Promise<ActionState> {
+  try {
+    await confirmDemotion(advisorId, await adminActor())
+  } catch (error) {
+    return { error: message(error) }
+  }
+  revalidatePromotion(advisorId)
   return { success: true }
 }
 

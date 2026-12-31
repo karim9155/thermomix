@@ -10,6 +10,7 @@ import {
   CHALLENGE_METRICS,
   CHALLENGE_METRIC_LABELS,
   type Challenge,
+  type Grade,
 } from '@/lib/conseiller/format'
 
 const MAX_SIDE = 1600
@@ -32,7 +33,21 @@ async function shrinkImage(file: File): Promise<File> {
 }
 
 /** Create (no challenge) or edit a challenge (H1). */
-export function ChallengeForm({ challenge, today }: { challenge?: Challenge; today: string }) {
+export function ChallengeForm({
+  challenge,
+  grades,
+  today,
+}: {
+  challenge?: Challenge
+  grades: Pick<Grade, 'id' | 'name'>[]
+  today: string
+}) {
+  // A grade closed since then stays selectable on its own challenge.
+  const gradeChoices =
+    challenge?.gradeId && !grades.some((grade) => grade.id === challenge.gradeId)
+      ? [...grades, { id: challenge.gradeId, name: challenge.gradeName ?? '—' }]
+      : grades
+
   const [image, setImage] = useState<File | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(challenge?.imageUrl ?? null)
@@ -83,6 +98,17 @@ export function ChallengeForm({ challenge, today }: { challenge?: Challenge; tod
           </select>
         </label>
         <label>
+          Participants
+          <select name="gradeId" defaultValue={challenge?.gradeId ?? ''}>
+            <option value="">Tous les grades</option>
+            {gradeChoices.map((grade) => (
+              <option key={grade.id} value={grade.id}>
+                {grade.name} uniquement
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Seuil à atteindre (facultatif)
           <input
             name="target"
@@ -121,7 +147,7 @@ export function ChallengeForm({ challenge, today }: { challenge?: Challenge; tod
           <input
             name="rewardLabel"
             defaultValue={challenge?.rewardLabel ?? ''}
-            placeholder="Ex. Un week-end à Djerba + 300 TND"
+            placeholder="Ex. Voyage à Djerba, IDB Success Summit"
           />
         </label>
         <label className="wide">

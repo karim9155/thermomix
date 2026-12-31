@@ -9,6 +9,7 @@ import {
   proposedWinners,
   rankChallenge,
 } from '@/lib/conseiller/challenges'
+import { listGrades } from '@/lib/conseiller/network'
 import { todayInTunis } from '@/lib/conseiller/sales'
 import {
   CHALLENGE_STATUS_CLASS,
@@ -46,9 +47,10 @@ export default async function ChallengeAdminPage({ params }: { params: Promise<{
 
   const today = todayInTunis()
   const closed = challenge.status === 'cloture'
-  const [ranking, winners] = await Promise.all([
+  const [ranking, winners, grades] = await Promise.all([
     closed ? Promise.resolve([]) : rankChallenge(challenge, today),
     closed ? listWinners(challenge.id) : Promise.resolve([]),
+    listGrades(),
   ])
   const readyToClose = challenge.status === 'publie' && challenge.endsOn < today
 
@@ -124,7 +126,7 @@ export default async function ChallengeAdminPage({ params }: { params: Promise<{
           {!closed ? (
             <section className="admin-card">
               <h2>Modifier</h2>
-              <ChallengeForm challenge={challenge} today={today} />
+              <ChallengeForm challenge={challenge} grades={grades} today={today} />
             </section>
           ) : null}
         </div>

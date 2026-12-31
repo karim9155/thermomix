@@ -43,6 +43,8 @@ export type Grade = {
   id: string
   name: string
   rank: number
+  /** One of the four "Plan du succès" grades, if it is one. */
+  planKey: string | null
 }
 
 // ---------- ACTIVITY LOG ----------
@@ -63,6 +65,11 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   'conseiller.reactive': 'Compte réactivé',
   'conseiller.grade_modifie': 'Grade modifié',
   'conseiller.parrain_modifie': 'Parrain modifié',
+  'conseiller.promotion': 'Promotion validée',
+  'conseiller.retrogradation': 'Retour à Junior Team Leader',
+  'conseiller.earning_gagne': 'Earning Program réussi',
+  'conseiller.earning_achat': 'Earning Program terminé : Thermomix acheté',
+  'conseiller.earning_abandon': 'Earning Program abandonné',
   'candidature.soumise': 'Candidature de recrue soumise',
   'candidature.acceptee': 'Candidature acceptée',
   'candidature.refusee': 'Candidature refusée',
@@ -93,6 +100,10 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   'grade.modifie': 'Grade modifié',
   'grade.archive': 'Grade archivé',
   'grade.restaure': 'Grade restauré',
+  'plan.montants_modifies': 'Plan du succès : montants modifiés',
+  'plan.reglages_modifies': 'Plan du succès : réglages modifiés',
+  'plan.lancement_fixe': 'Plan du succès : lancement fixé',
+  'plan.lancement_annule': 'Plan du succès : lancement annulé',
   'challenge.cree': 'Challenge créé',
   'challenge.modifie': 'Challenge modifié',
   'challenge.publie': 'Challenge publié',
@@ -578,11 +589,25 @@ export type SaleDetail = SaleListItem & {
 
 // ---------- REMUNERATION ----------
 
-export type CommissionKind = 'vente' | 'recrutement' | 'challenge' | 'ajustement' | 'report' | 'installation'
+export type CommissionKind =
+  | 'vente'
+  | 'palier'
+  | 'recrutement'
+  | 'equipe'
+  | 'nomination'
+  | 'promote_out'
+  | 'challenge'
+  | 'ajustement'
+  | 'report'
+  | 'installation'
 
 export const COMMISSION_KIND_LABELS: Record<CommissionKind, string> = {
   vente: 'Prime de vente',
+  palier: 'Bonus de palier',
   recrutement: 'Bonus de recrutement',
+  equipe: "Ventes d'équipe",
+  nomination: 'Bonus de nomination',
+  promote_out: 'Bonus Promote Out',
   challenge: 'Challenge',
   ajustement: 'Ajustement',
   report: 'Report',
@@ -680,12 +705,14 @@ export type GradeDetail = {
   rank: number
   description: string | null
   isArchived: boolean
+  /** One of the four "Plan du succès" grades, if it is one. */
+  planKey: string | null
   criteria: GradeCriteria
   advisorCount: number
 }
 
 /** "450", "450,5", "1 200" → number; '' → 0. */
-const amountField = (label: string) =>
+export const amountField = (label: string) =>
   z
     .string()
     .trim()
@@ -729,7 +756,14 @@ export const newGradeSchema = gradeSchema.extend({
 
 // ---------- CHALLENGES (phase 5) ----------
 
-export const CHALLENGE_METRICS = ['ventes', 'robots', 'ca', 'recrues'] as const
+export const CHALLENGE_METRICS = [
+  'ventes',
+  'robots',
+  'ca',
+  'recrues',
+  'equipe',
+  'promote_out',
+] as const
 export type ChallengeMetric = (typeof CHALLENGE_METRICS)[number]
 
 export const CHALLENGE_METRIC_LABELS: Record<ChallengeMetric, string> = {
@@ -737,6 +771,9 @@ export const CHALLENGE_METRIC_LABELS: Record<ChallengeMetric, string> = {
   robots: 'Thermomix vendus',
   ca: "Chiffre d'affaires (TTC)",
   recrues: 'Recrues activées',
+  // Team Leaders only: nobody else has these under the "Plan du succès".
+  equipe: "Ventes d'équipe (TL)",
+  promote_out: 'Promote Out (TL)',
 }
 
 export type ChallengeStatus = 'brouillon' | 'publie' | 'cloture'
@@ -759,6 +796,9 @@ export type Challenge = {
   description: string | null
   imageUrl: string | null
   metric: ChallengeMetric
+  /** Only this grade takes part; null = everyone. */
+  gradeId: string | null
+  gradeName: string | null
   target: number | null
   winnersCount: number | null
   rewardLabel: string | null
@@ -787,6 +827,10 @@ export const challengeSchema = z
     title: z.string().trim().min(3, 'Titre requis.').max(120, 'Titre trop long.'),
     description: z.string().trim().max(2000, 'Description trop longue.').optional().or(z.literal('')),
     metric: z.enum(CHALLENGE_METRICS, { message: 'Choisissez un objectif.' }),
+    gradeId: z
+      .uuid('Grade invalide.')
+      .or(z.literal(''))
+      .transform((value) => value || null),
     target: z
       .string()
       .trim()

@@ -34,7 +34,7 @@ const TYPES: Record<string, { label: string; prefixes: readonly string[] }> = {
   reclamations: { label: 'Réclamations et SAV', prefixes: ['boutique.reclamation', 'boutique.sav'] },
   produits: { label: 'Produits et stock', prefixes: ['boutique.produit', 'boutique.stock'] },
   promos: { label: 'Codes promo', prefixes: ['boutique.promo'] },
-  conseillers: { label: 'Conseillers', prefixes: ['conseiller.', 'candidature.', 'parrainage.code', 'grade.', 'remuneration.', 'atelier.', 'challenge.'] },
+  conseillers: { label: 'Conseillers', prefixes: ['conseiller.', 'candidature.', 'parrainage.code', 'grade.', 'plan.', 'remuneration.', 'atelier.', 'challenge.'] },
   equipe: { label: 'Équipe', prefixes: ['staff.'] },
 }
 

@@ -52,6 +52,9 @@ export function ChallengeCard({
           <CalendarDays size={13} /> {formatDay(challenge.startsOn)} → {formatDay(challenge.endsOn)}
         </span>
         <span className="admin-muted">{CHALLENGE_METRIC_LABELS[challenge.metric]}</span>
+        {challenge.gradeName ? (
+          <span className="admin-muted">Réservé au grade {challenge.gradeName}</span>
+        ) : null}
         {challenge.rewardLabel || challenge.prizeAmount > 0 ? (
           <span className="challenge-reward">
             <Gift size={13} /> {challenge.rewardLabel || formatAmount(challenge.prizeAmount)}
@@ -71,7 +74,8 @@ export function ChallengeCard({
 
 /** The rules of a challenge in plain words. */
 export function ChallengeRules({ challenge }: { challenge: Challenge }) {
-  const metric = CHALLENGE_METRIC_LABELS[challenge.metric].toLowerCase()
+  const label = CHALLENGE_METRIC_LABELS[challenge.metric]
+  const metric = label.charAt(0).toLowerCase() + label.slice(1)
   const target = challenge.target !== null ? formatScore(challenge.metric, challenge.target) : null
 
   let rule: string
@@ -89,6 +93,12 @@ export function ChallengeRules({ challenge }: { challenge: Challenge }) {
         <dt>Période</dt>
         <dd>
           Du {formatDay(challenge.startsOn)} au {formatDay(challenge.endsOn)} inclus
+        </dd>
+      </div>
+      <div>
+        <dt>Participants</dt>
+        <dd>
+          {challenge.gradeName ? `Grade ${challenge.gradeName} uniquement` : 'Tous les conseillers'}
         </dd>
       </div>
       <div>
