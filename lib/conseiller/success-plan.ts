@@ -208,7 +208,7 @@ export async function isPlanLaunched(): Promise<boolean> {
 export async function setPlanStart(startsOn: string | null, actor: Actor): Promise<void> {
   const { error } = await createAdminClient().rpc('set_success_plan_start', { p_date: startsOn })
   if (error?.message.includes('plan_demarre')) throw new Error('Le plan a déjà démarré.')
-  if (error?.message.includes('date_invalide')) throw new Error('Choisissez un mois à venir.')
+  if (error?.message.includes('date_invalide')) throw new Error('Choisissez ce mois-ci ou un mois à venir.')
   if (error) throw new Error(error.message)
 
   await logActivity({

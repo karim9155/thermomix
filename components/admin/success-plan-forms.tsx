@@ -191,25 +191,27 @@ export function PlanSettingsForm({
   )
 }
 
-/** The next twelve months, as 'YYYY-MM-01'. */
-function comingMonths(today: string): string[] {
+/** This month and the next eleven, as 'YYYY-MM-01'. */
+function launchMonths(today: string): string[] {
   const [year, month] = today.split('-').map(Number)
   return Array.from({ length: 12 }, (_, index) =>
-    new Date(Date.UTC(year, month + index, 1)).toISOString().slice(0, 10),
+    new Date(Date.UTC(year, month - 1 + index, 1)).toISOString().slice(0, 10),
   )
 }
 
 /** Picks the launch month, moves it, or calls it off, until it has come. */
 export function PlanLaunchForm({ startsOn, today }: { startsOn: string | null; today: string }) {
-  const months = comingMonths(today)
+  const months = launchMonths(today)
   const [month, setMonth] = useState(startsOn ?? months[0])
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
   function save(value: string | null) {
-    const question = value
-      ? `Démarrer le plan en ${formatMonth(value)} ? Vous pourrez changer d'avis jusqu'à cette date, pas après.`
-      : 'Annuler le lancement du plan ?'
+    const question = !value
+      ? 'Annuler le lancement du plan ?'
+      : value <= today
+        ? `Démarrer le plan dès maintenant, pour ${formatMonth(value)} ? Ce choix est définitif.`
+        : `Démarrer le plan en ${formatMonth(value)} ? Vous pourrez changer d'avis jusqu'à cette date, pas après.`
     if (!window.confirm(question)) return
     setError(null)
     startTransition(async () => {

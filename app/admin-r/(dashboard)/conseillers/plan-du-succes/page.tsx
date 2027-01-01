@@ -64,8 +64,8 @@ export default async function PlanDuSuccesPage() {
               <h2>Lancement</h2>
               <p className="admin-muted advisor-help">
                 Les ventes facturées à partir de ce mois suivront le plan ; les précédentes gardent
-                les primes actuelles. Fixer la date rend les quatre grades disponibles, pour les
-                attribuer avant le démarrage.
+                les primes actuelles, mais comptent pour les grades. Fixer la date rend les quatre
+                grades disponibles.
               </p>
               <PlanLaunchForm startsOn={plan.startsOn} today={todayInTunis()} />
             </section>
